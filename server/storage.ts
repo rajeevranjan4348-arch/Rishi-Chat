@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { conversations, messages, type InsertConversation, type InsertMessage } from "@shared/schema";
+import { conversations, messages, documents, type InsertConversation, type InsertMessage, type InsertDocument } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
@@ -9,6 +9,10 @@ export interface IStorage {
   deleteConversation(id: number): Promise<void>;
   getMessagesByConversation(conversationId: number): Promise<(typeof messages.$inferSelect)[]>;
   createMessage(msg: InsertMessage): Promise<typeof messages.$inferSelect>;
+  updateMessageWebSearch(messageId: number, webSources: string[]): Promise<void>;
+  getDocumentsByConversation(conversationId: number): Promise<(typeof documents.$inferSelect)[]>;
+  createDocument(doc: InsertDocument): Promise<typeof documents.$inferSelect>;
+  deleteDocument(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -27,6 +31,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteConversation(id: number) {
+    await db.delete(documents).where(eq(documents.conversationId, id));
     await db.delete(messages).where(eq(messages.conversationId, id));
     await db.delete(conversations).where(eq(conversations.id, id));
   }
@@ -38,6 +43,23 @@ export class DatabaseStorage implements IStorage {
   async createMessage(msg: InsertMessage) {
     const [message] = await db.insert(messages).values(msg).returning();
     return message;
+  }
+
+  async updateMessageWebSearch(messageId: number, webSources: string[]) {
+    await db.update(messages).set({ usedWebSearch: true, webSources: JSON.stringify(webSources) }).where(eq(messages.id, messageId));
+  }
+
+  async getDocumentsByConversation(conversationId: number) {
+    return db.select().from(documents).where(eq(documents.conversationId, conversationId));
+  }
+
+  async createDocument(doc: InsertDocument) {
+    const [document] = await db.insert(documents).values(doc).returning();
+    return document;
+  }
+
+  async deleteDocument(id: number) {
+    await db.delete(documents).where(eq(documents.id, id));
   }
 }
 

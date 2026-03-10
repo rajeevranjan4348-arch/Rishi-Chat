@@ -4,23 +4,53 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import OpenAI from "openai";
+import express from "express";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
+// Web search via Perplexity
+async function webSearch(query: string) {
+  const response = await fetch("https://api.perplexity.ai/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${process.env.PERPLEXITY_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "sonar-pro",
+      messages: [{ role: "user", content: query }],
+      stream: false,
+    }),
+  });
+  
+  if (!response.ok) {
+    console.error("Perplexity API error:", response.statusText);
+    return { answer: "", citations: [] };
+  }
+
+  const data: any = await response.json();
+  return {
+    answer: data.choices[0]?.message?.content || "",
+    citations: data.citations || [],
+  };
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  app.use(express.json({ limit: "50mb" }));
+
   // Get all conversations
   app.get(api.conversations.list.path, async (req, res) => {
     const conversations = await storage.getAllConversations();
     res.json(conversations);
   });
 
-  // Get single conversation with messages
+  // Get single conversation with messages and documents
   app.get(api.conversations.get.path, async (req, res) => {
     const id = parseInt(req.params.id);
     const conversation = await storage.getConversation(id);
@@ -28,7 +58,8 @@ export async function registerRoutes(
       return res.status(404).json({ message: "Conversation not found" });
     }
     const messages = await storage.getMessagesByConversation(id);
-    res.json({ ...conversation, messages });
+    const docs = await storage.getDocumentsByConversation(id);
+    res.json({ ...conversation, messages, documents: docs });
   });
 
   // Create new conversation
@@ -55,6 +86,41 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  // Upload document
+  app.post("/api/conversations/:id/documents", async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const { fileName, fileType, fileSize, fileContent } = req.body;
+
+      // In production, save file to cloud storage (e.g., S3)
+      // For now, store metadata in DB
+      const doc = await storage.createDocument({
+        conversationId,
+        fileName,
+        fileType,
+        fileSize,
+        filePath: `/uploads/${conversationId}/${fileName}`,
+      });
+
+      res.status(201).json(doc);
+    } catch (error) {
+      console.error("Error uploading document:", error);
+      res.status(500).json({ error: "Failed to upload document" });
+    }
+  });
+
+  // Delete document
+  app.delete("/api/documents/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteDocument(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      res.status(500).json({ error: "Failed to delete document" });
+    }
+  });
+
   // Send message and get AI response (streaming)
   app.post(api.messages.create.path, async (req, res) => {
     try {
@@ -62,12 +128,13 @@ export async function registerRoutes(
       const { content, mode } = req.body;
 
       // Save user message
-      await storage.createMessage({ conversationId, role: "user", content, mode });
+      const userMsg = await storage.createMessage({ conversationId, role: "user", content, mode });
 
       // Get conversation history for context
       const messages = await storage.getMessagesByConversation(conversationId);
       const conversation = await storage.getConversation(conversationId);
-      
+      const documents = await storage.getDocumentsByConversation(conversationId);
+
       const chatMessages: any[] = [
         { role: "system", content: conversation?.systemPrompt || "You are a highly sophisticated AI assistant." }
       ];
@@ -76,30 +143,69 @@ export async function registerRoutes(
         chatMessages.push({ role: m.role, content: m.content });
       });
 
+      // Add document context if in Files mode
+      if (mode === "files" && documents.length > 0) {
+        const docContext = documents.map(d => `[Document: ${d.fileName} (${d.fileSize} bytes)]`).join("\n");
+        chatMessages.push({ role: "system", content: `User has uploaded documents:\n${docContext}\nAnalyze and reference these documents in your response.` });
+      }
+
       // Set up SSE
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
 
-      const stream = await openai.chat.completions.create({
-        model: "gpt-5.2",
-        messages: chatMessages,
-        stream: true,
-        max_completion_tokens: 8192,
-      });
-
       let fullResponse = "";
+      let webSources: string[] = [];
+      let usedWebSearch = false;
 
-      for await (const chunk of stream) {
-        const deltaContent = chunk.choices[0]?.delta?.content || "";
-        if (deltaContent) {
-          fullResponse += deltaContent;
-          res.write(`data: ${JSON.stringify({ content: deltaContent })}\n\n`);
+      // Check if we should use web search (Search mode or when content mentions current events)
+      if (mode === "search" || /\b(current|recent|latest|today|2024|2025)\b/i.test(content)) {
+        try {
+          const searchResult = await webSearch(content);
+          fullResponse = searchResult.answer;
+          webSources = searchResult.citations || [];
+          usedWebSearch = true;
+
+          // Stream the response + sources
+          res.write(`data: ${JSON.stringify({ content: fullResponse })}\n\n`);
+          if (webSources.length > 0) {
+            res.write(`data: ${JSON.stringify({ sources: webSources })}\n\n`);
+          }
+        } catch (searchErr) {
+          console.error("Web search failed, falling back to OpenAI:", searchErr);
+          // Fall through to OpenAI
         }
       }
 
-      // Save assistant message
-      await storage.createMessage({ conversationId, role: "assistant", content: fullResponse, mode });
+      // If not using web search or it failed, use OpenAI
+      if (!usedWebSearch) {
+        const stream = await openai.chat.completions.create({
+          model: "gpt-5.2",
+          messages: chatMessages,
+          stream: true,
+          max_completion_tokens: 8192,
+        });
+
+        for await (const chunk of stream) {
+          const deltaContent = chunk.choices[0]?.delta?.content || "";
+          if (deltaContent) {
+            fullResponse += deltaContent;
+            res.write(`data: ${JSON.stringify({ content: deltaContent })}\n\n`);
+          }
+        }
+      }
+
+      // Save assistant message with web search info
+      const assistantMsg = await storage.createMessage({ 
+        conversationId, 
+        role: "assistant", 
+        content: fullResponse, 
+        mode 
+      });
+
+      if (usedWebSearch && webSources.length > 0) {
+        await storage.updateMessageWebSearch(assistantMsg.id, webSources);
+      }
 
       res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
       res.end();
@@ -114,18 +220,18 @@ export async function registerRoutes(
     }
   });
 
-  // Seed data function (can be called once if db is empty)
+  // Seed data
   const existingConv = await storage.getAllConversations();
   if (existingConv.length === 0) {
     const conv = await storage.createConversation({ 
-      title: "Welcome to AI Chat", 
-      persona: "Assistant", 
-      systemPrompt: "You are a helpful AI assistant." 
+      title: "Welcome to JARVIS", 
+      persona: "JARVIS", 
+      systemPrompt: "You are JARVIS, a highly sophisticated AI assistant. Be intelligent, witty, and precise." 
     });
     await storage.createMessage({ 
       conversationId: conv.id, 
       role: "assistant", 
-      content: "Hello! I am your AI assistant. How can I help you today?", 
+      content: "Hello! I'm JARVIS, your advanced AI assistant. I can help you with chat, code, vision analysis, web search, and document analysis. What would you like to do?", 
       mode: "chat" 
     });
   }
