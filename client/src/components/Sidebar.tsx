@@ -15,32 +15,32 @@ export function Sidebar({ activeId, className, onOpenCommand }: SidebarProps) {
   const deleteMutation = useDeleteConversation();
 
   return (
-    <div className={cn("flex flex-col h-full bg-card/60 backdrop-blur-xl border-r border-white/5", className)}>
-      <div className="p-4 flex items-center justify-between border-b border-white/5">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-lg shadow-primary/20">
+    <div className={cn("flex flex-col h-full glass-panel-heavy rounded-none border-r border-white/5 animate-slide-in-top", className)}>
+      <div className="p-4 flex items-center justify-between border-b border-white/10">
+        <div className="flex items-center gap-2 group">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary via-secondary/80 to-secondary flex items-center justify-center shadow-lg shadow-primary/30 group-hover:animate-pulse-glow transition-all">
             <Sparkles className="w-4 h-4 text-white" />
           </div>
-          <h1 className="font-display font-bold text-lg text-white tracking-wide">Rishi AI</h1>
+          <h1 className="font-display font-bold text-lg text-white tracking-wide group-hover:text-primary transition-colors">JARVIS</h1>
         </div>
       </div>
 
       <div className="p-3 space-y-2">
         <button
           onClick={() => onOpenCommand()}
-          className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-sm text-white/60 hover:text-white transition-all group"
+          className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl glass-button text-sm text-white/60 hover:text-white transition-all group animate-slide-in-top"
         >
           <div className="flex items-center gap-2">
             <Command className="w-4 h-4 group-hover:text-primary transition-colors" />
             <span>Search commands</span>
           </div>
-          <kbd className="hidden sm:inline-block font-mono text-[10px] bg-black/40 px-1.5 py-0.5 rounded text-white/40 group-hover:text-white/60">⌘K</kbd>
+          <kbd className="hidden sm:inline-block font-mono text-[10px] bg-black/60 backdrop-blur-md px-1.5 py-0.5 rounded text-white/40 group-hover:text-white/60 border border-white/10">⌘K</kbd>
         </button>
 
         <button
           onClick={() => createMutation.mutate({ title: "New Conversation" })}
           disabled={createMutation.isPending}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-primary/20 disabled:opacity-50"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-gradient-to-r from-primary to-secondary text-primary-foreground font-medium hover:shadow-lg hover:shadow-primary/30 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed animate-bounce-in"
         >
           <Plus className="w-4 h-4" />
           <span>New Chat</span>

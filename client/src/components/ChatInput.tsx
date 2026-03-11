@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { motion } from "framer-motion";
 import { Send, Brain, Eye, Code, Search, FileText, Mic, Square, Upload, X, Loader } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
@@ -105,7 +106,7 @@ export function ChatInput({ onSend, isStreaming, conversationId }: ChatInputProp
 
   return (
     <div className="relative p-4 md:p-6 w-full max-w-4xl mx-auto">
-      <div className="glassmorphism-card border border-white/10 rounded-3xl p-3 shadow-2xl focus-within:ring-2 focus-within:ring-primary/50 focus-within:border-primary/50 transition-all duration-300">
+      <div className="glass-panel-heavy rounded-3xl p-3 shadow-2xl focus-within:ring-2 focus-within:ring-primary/50 focus-within:border-primary/30 transition-all duration-300 animate-float">
         
         {/* Mode Selector */}
         <div className="flex items-center gap-2 mb-2 px-2 overflow-x-auto no-scrollbar">
@@ -129,25 +130,38 @@ export function ChatInput({ onSend, isStreaming, conversationId }: ChatInputProp
         
         {/* Media Previews */}
         {mediaItems.length > 0 && (
-          <div className="flex gap-2 mb-2 px-2 flex-wrap">
+          <div className="flex gap-2 mb-2 px-2 flex-wrap animate-slide-in-top">
             {mediaItems.map((item, i) => (
-              <div key={i} className="flex items-center gap-1 px-2 py-1 bg-primary/15 border border-primary/30 rounded-lg text-xs text-primary">
+              <motion.div 
+                key={i}
+                initial={{ scale: 0, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                className="flex items-center gap-1 px-2 py-1 glass-button rounded-lg text-xs text-primary border border-primary/40 hover:border-primary/60 transition-all"
+              >
                 <Upload size={12} />
                 {item.name}
-                <button onClick={() => setMediaItems(prev => prev.filter((_, idx) => idx !== i))} className="ml-1 hover:opacity-70">
+                <button onClick={() => setMediaItems(prev => prev.filter((_, idx) => idx !== i))} className="ml-1 hover:opacity-70 transition-opacity">
                   <X size={12} />
                 </button>
-              </div>
+              </motion.div>
             ))}
           </div>
         )}
 
         {/* Voice Recording UI */}
         {recordingState === "recording" && (
-          <div className="flex items-center gap-2 mb-2 px-2 py-2 bg-red-500/10 border border-red-500/30 rounded-lg animate-pulse">
-            <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+          <motion.div 
+            initial={{ opacity: 0, y: -5 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex items-center gap-2 mb-2 px-2 py-2 bg-red-500/15 border border-red-500/40 rounded-lg animate-pulse glass-button"
+          >
+            <motion.div 
+              animate={{ scale: [1, 1.2, 1] }}
+              transition={{ duration: 0.6, repeat: Infinity }}
+              className="w-2 h-2 bg-red-500 rounded-full"
+            />
             <span className="text-xs text-red-400 font-mono">Recording... {formatDuration(duration)}</span>
-          </div>
+          </motion.div>
         )}
         
         {/* Input Area */}
