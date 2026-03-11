@@ -122,7 +122,7 @@ export function ChatArea({ chatId }: ChatAreaProps) {
       </div>
 
       <div className="bg-gradient-to-t from-background via-background/90 to-transparent pt-6 pb-2 relative z-20">
-        <ChatInput onSend={sendMessage} isStreaming={isStreaming} />
+        <ChatInput onSend={sendMessage} isStreaming={isStreaming} conversationId={chatId || undefined} />
       </div>
     </div>
   );

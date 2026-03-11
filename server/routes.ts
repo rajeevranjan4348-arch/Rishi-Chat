@@ -3,8 +3,9 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
-import OpenAI from "openai";
+import OpenAI, { toFile } from "openai";
 import express from "express";
+import { Readable } from "stream";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -217,6 +218,83 @@ export async function registerRoutes(
       } else {
         res.status(500).json({ error: "Failed to send message" });
       }
+    }
+  });
+
+  // Voice transcription endpoint
+  app.post("/api/voice-transcribe", async (req, res) => {
+    try {
+      const data = await new Promise<Buffer>((resolve, reject) => {
+        let chunks: Buffer[] = [];
+        req.on("data", (chunk) => chunks.push(chunk));
+        req.on("end", () => resolve(Buffer.concat(chunks)));
+        req.on("error", reject);
+      });
+
+      // Convert buffer to file for OpenAI
+      const audioFile = await toFile(data, "audio.webm", { type: "audio/webm" });
+      
+      const transcript = await openai.audio.transcriptions.create({
+        file: audioFile,
+        model: "whisper-1",
+      });
+
+      res.json({ transcript: transcript.text });
+    } catch (error) {
+      console.error("Transcription error:", error);
+      res.status(500).json({ error: "Transcription failed" });
+    }
+  });
+
+  // Media upload endpoint
+  app.post("/api/conversations/:id/media", async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const { file, fileType } = req.body;
+
+      if (!file) {
+        return res.status(400).json({ error: "No file provided" });
+      }
+
+      // In production, save to cloud storage (S3, etc.)
+      const mediaId = Math.random().toString(36).slice(2);
+      const fileName = `media-${Date.now()}.tmp`;
+
+      res.status(201).json({
+        id: mediaId,
+        fileName,
+        fileType,
+        fileSize: Buffer.byteLength(file),
+        url: `/media/${mediaId}`,
+      });
+    } catch (error) {
+      console.error("Media upload error:", error);
+      res.status(500).json({ error: "Upload failed" });
+    }
+  });
+
+  // Text-to-Speech endpoint (for response audio)
+  app.post("/api/voice-response", async (req, res) => {
+    try {
+      const { text, voice = "alloy" } = req.body;
+
+      if (!text) {
+        return res.status(400).json({ error: "No text provided" });
+      }
+
+      const audioStream = await openai.audio.speech.create({
+        model: "tts-1",
+        voice: voice as "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer",
+        input: text,
+        response_format: "mp3",
+      });
+
+      const buffer = await audioStream.arrayBuffer();
+      res.setHeader("Content-Type", "audio/mpeg");
+      res.send(Buffer.from(buffer));
+    } catch (error) {
+      console.error("TTS error:", error);
+      res.status(500).json({ error: "Audio generation failed" });
     }
   });
 
