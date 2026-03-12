@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
+import { AnimatePresence } from "framer-motion";
 import { useConversation } from "@/hooks/use-conversations";
 import { useChatStream } from "@/hooks/use-chat";
 import { MessageBubble } from "./MessageBubble";
+import { ThinkingIndicator } from "./ThinkingIndicator";
 import { ChatInput } from "./ChatInput";
 import { Loader2, Sparkles, Plus } from "lucide-react";
 import { motion } from "framer-motion";
@@ -20,16 +22,16 @@ const SUGGESTIONS = [
 
 export function ChatArea({ chatId }: ChatAreaProps) {
   const { data: conversation, isLoading } = useConversation(chatId || 0);
-  const { sendMessage, streamingMessage, isStreaming } = useChatStream(chatId || 0);
+  const { sendMessage, streamingMessage, isStreaming, pendingUserMessage } = useChatStream(chatId || 0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const createMutation = useCreateConversation();
 
-  // Scroll to bottom on new messages
+  // Scroll to bottom whenever messages, streaming content, or pending message changes
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [conversation?.messages, streamingMessage]);
+  }, [conversation?.messages, streamingMessage, pendingUserMessage]);
 
   if (!chatId) {
     return (
@@ -87,14 +89,32 @@ export function ChatArea({ chatId }: ChatAreaProps) {
             <MessageBubble key={msg.id} message={msg} />
           ))}
 
-          {isStreaming && (
-            <MessageBubble 
-              message={{ 
-                role: "assistant", 
-                content: streamingMessage || "..." 
-              }} 
-            />
-          )}
+          {/* Optimistic user message — shown immediately on send */}
+          <AnimatePresence>
+            {pendingUserMessage && (
+              <MessageBubble
+                key="pending-user"
+                message={{ role: "user", content: pendingUserMessage }}
+              />
+            )}
+          </AnimatePresence>
+
+          {/* Thinking dots → then streaming response */}
+          <AnimatePresence mode="wait">
+            {isStreaming && !streamingMessage && (
+              <ThinkingIndicator key="thinking" />
+            )}
+
+            {isStreaming && streamingMessage && (
+              <MessageBubble
+                key="streaming"
+                message={{
+                  role: "assistant",
+                  content: streamingMessage,
+                }}
+              />
+            )}
+          </AnimatePresence>
 
           {showSuggestions && (
             <motion.div 

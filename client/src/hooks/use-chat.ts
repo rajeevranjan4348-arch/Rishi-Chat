@@ -6,8 +6,11 @@ export function useChatStream(conversationId: number) {
   const queryClient = useQueryClient();
   const [streamingMessage, setStreamingMessage] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
+  const [pendingUserMessage, setPendingUserMessage] = useState<string | null>(null);
 
   const sendMessage = async (content: string, mode: string) => {
+    // Show user message immediately (optimistic)
+    setPendingUserMessage(content);
     setIsStreaming(true);
     setStreamingMessage("");
 
@@ -56,12 +59,13 @@ export function useChatStream(conversationId: number) {
     } finally {
       setIsStreaming(false);
       setStreamingMessage("");
-      // Invalidate to fetch the newly saved message
+      setPendingUserMessage(null);
+      // Invalidate to fetch both the user and assistant messages from DB
       queryClient.invalidateQueries({
         queryKey: [api.conversations.get.path, conversationId],
       });
     }
   };
 
-  return { sendMessage, streamingMessage, isStreaming };
+  return { sendMessage, streamingMessage, isStreaming, pendingUserMessage };
 }
