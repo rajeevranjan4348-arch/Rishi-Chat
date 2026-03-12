@@ -42,18 +42,44 @@ function getWeatherIcon(code: number): string {
   return "⛈";
 }
 
-// Pick the best male/deep voice available
-function getMaleVoice(): SpeechSynthesisVoice | null {
-  const voices = window.speechSynthesis.getVoices();
-  const maleKeywords = ["male", "man", "david", "george", "james", "mark", "daniel", "alex", "tom", "fred", "bruce", "junior", "matthew", "ryan", "arthur"];
-  for (const kw of maleKeywords) {
-    const v = voices.find(v => v.name.toLowerCase().includes(kw));
-    if (v) return v;
+const ELEVENLABS_VOICE_ID = "IvLWq57RKibBrqZGpQrC";
+const audioQueue: HTMLAudioElement[] = [];
+let isPlayingAudio = false;
+
+async function elevenLabsSpeak(text: string): Promise<void> {
+  try {
+    const res = await fetch("/api/elevenlabs-tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text.slice(0, 500), voiceId: ELEVENLABS_VOICE_ID }),
+    });
+    if (!res.ok) throw new Error("ElevenLabs failed");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audioQueue.push(audio);
+    if (!isPlayingAudio) playNextInQueue();
+  } catch (e) {
+    console.warn("ElevenLabs TTS failed, falling back to browser TTS", e);
+    const utt = new SpeechSynthesisUtterance(text.slice(0, 300));
+    utt.rate = 0.95; utt.pitch = 0.8;
+    window.speechSynthesis.speak(utt);
   }
-  // Fallback: first English voice that isn't obviously female
-  const femaleKeywords = ["female", "woman", "samantha", "karen", "victoria", "tessa", "moira", "fiona", "kate", "alice", "zira", "aria"];
-  const en = voices.find(v => v.lang.startsWith("en") && !femaleKeywords.some(f => v.name.toLowerCase().includes(f)));
-  return en || voices[0] || null;
+}
+
+function playNextInQueue() {
+  const next = audioQueue.shift();
+  if (!next) { isPlayingAudio = false; return; }
+  isPlayingAudio = true;
+  next.play().catch(() => {});
+  next.onended = () => { URL.revokeObjectURL(next.src); playNextInQueue(); };
+  next.onerror = () => { playNextInQueue(); };
+}
+
+function stopAllAudio() {
+  audioQueue.length = 0;
+  isPlayingAudio = false;
+  window.speechSynthesis.cancel();
 }
 
 export function GlowingOrb({ listening, thinking, accent }: { listening: boolean; thinking: boolean; accent: string }) {
@@ -193,44 +219,19 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
     }
   }, [messages, thinking]);
 
-  // Startup male voice greeting — fires once when HUD mounts
+  // Startup greeting with ElevenLabs JARVIS voice — fires once
   useEffect(() => {
     if (greetingDone) return;
-
-    const doGreet = () => {
-      const utt = new SpeechSynthesisUtterance(
-        "Hello sir. J dot A dot R dot V dot I dot S systems fully operational. All neural cores online. How may I assist you today?"
-      );
-      const voice = getMaleVoice();
-      if (voice) utt.voice = voice;
-      utt.rate = 0.92;
-      utt.pitch = 0.75;
-      utt.volume = 1;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(utt);
-      setGreetingDone(true);
-    };
-
-    // Voices may not be loaded yet — wait for them
-    if (window.speechSynthesis.getVoices().length > 0) {
-      doGreet();
-    } else {
-      const handler = () => { doGreet(); window.speechSynthesis.removeEventListener("voiceschanged", handler); };
-      window.speechSynthesis.addEventListener("voiceschanged", handler);
-      // Fallback if event never fires
-      setTimeout(() => { if (!greetingDone) doGreet(); }, 1200);
-    }
+    setGreetingDone(true);
+    elevenLabsSpeak(
+      "Hello sir. J.A.R.V.I.S systems fully operational. All neural cores online. How may I assist you today?"
+    );
   }, [greetingDone]);
 
   const speak = useCallback((text: string) => {
     if (!ttsEnabled) return;
-    window.speechSynthesis.cancel();
-    const utt = new SpeechSynthesisUtterance(text);
-    const voice = getMaleVoice();
-    if (voice) utt.voice = voice;
-    utt.rate = 0.95;
-    utt.pitch = 0.8;
-    window.speechSynthesis.speak(utt);
+    stopAllAudio();
+    elevenLabsSpeak(text);
   }, [ttsEnabled]);
 
   const sendMessage = useCallback(async (text: string, media?: { url: string; name: string; type: "image" | "file" }) => {
@@ -607,7 +608,10 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
 
         {/* TTS toggle */}
         <button
-          onClick={() => setTtsEnabled(!ttsEnabled)}
+          onClick={() => {
+            if (ttsEnabled) stopAllAudio();
+            setTtsEnabled(!ttsEnabled);
+          }}
           className="p-2.5 rounded-xl border transition-all flex-shrink-0"
           style={{
             background: `${hud}11`,

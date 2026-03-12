@@ -273,7 +273,48 @@ export async function registerRoutes(
     }
   });
 
-  // Text-to-Speech endpoint (for response audio)
+  // ElevenLabs TTS endpoint — uses the JARVIS voice ID
+  app.post("/api/elevenlabs-tts", async (req, res) => {
+    try {
+      const { text, voiceId = "IvLWq57RKibBrqZGpQrC" } = req.body;
+      if (!text) return res.status(400).json({ error: "No text provided" });
+
+      const elevenRes = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+        method: "POST",
+        headers: {
+          "xi-api-key": process.env.ELEVENLABS_API_KEY || "",
+          "Content-Type": "application/json",
+          "Accept": "audio/mpeg",
+        },
+        body: JSON.stringify({
+          text,
+          model_id: "eleven_multilingual_v2",
+          voice_settings: {
+            stability: 0.55,
+            similarity_boost: 0.85,
+            style: 0.2,
+            use_speaker_boost: true,
+          },
+        }),
+      });
+
+      if (!elevenRes.ok) {
+        const err = await elevenRes.text();
+        console.error("ElevenLabs error:", err);
+        return res.status(500).json({ error: "ElevenLabs TTS failed", detail: err });
+      }
+
+      const buffer = Buffer.from(await elevenRes.arrayBuffer());
+      res.setHeader("Content-Type", "audio/mpeg");
+      res.setHeader("Content-Length", buffer.length);
+      res.send(buffer);
+    } catch (error) {
+      console.error("ElevenLabs TTS error:", error);
+      res.status(500).json({ error: "Audio generation failed" });
+    }
+  });
+
+  // OpenAI TTS fallback endpoint
   app.post("/api/voice-response", async (req, res) => {
     try {
       const { text, voice = "alloy" } = req.body;
