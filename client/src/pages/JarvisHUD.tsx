@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, Mic, MicOff, Volume2, VolumeX, Globe, Search } from "lucide-react";
+import { Send, Mic, MicOff, Volume2, VolumeX, Globe, Search, Paperclip, Image, X } from "lucide-react";
 
 const PERSONAS = ["Witty", "Professional", "Friendly", "Sarcastic", "Technical"];
 
@@ -8,6 +8,15 @@ interface WeatherData {
   temperature: number;
   weathercode: number;
   windspeed: number;
+}
+
+interface ChatMessage {
+  role: "user" | "ai";
+  text: string;
+  sources?: string[];
+  mediaUrl?: string;
+  mediaType?: "image" | "file";
+  mediaName?: string;
 }
 
 function getWeatherDesc(code: number): string {
@@ -33,17 +42,30 @@ function getWeatherIcon(code: number): string {
   return "⛈";
 }
 
+// Pick the best male/deep voice available
+function getMaleVoice(): SpeechSynthesisVoice | null {
+  const voices = window.speechSynthesis.getVoices();
+  const maleKeywords = ["male", "man", "david", "george", "james", "mark", "daniel", "alex", "tom", "fred", "bruce", "junior", "matthew", "ryan", "arthur"];
+  for (const kw of maleKeywords) {
+    const v = voices.find(v => v.name.toLowerCase().includes(kw));
+    if (v) return v;
+  }
+  // Fallback: first English voice that isn't obviously female
+  const femaleKeywords = ["female", "woman", "samantha", "karen", "victoria", "tessa", "moira", "fiona", "kate", "alice", "zira", "aria"];
+  const en = voices.find(v => v.lang.startsWith("en") && !femaleKeywords.some(f => v.name.toLowerCase().includes(f)));
+  return en || voices[0] || null;
+}
+
 export function GlowingOrb({ listening, thinking, accent }: { listening: boolean; thinking: boolean; accent: string }) {
   return (
-    <div className="relative flex items-center justify-center" style={{ width: 220, height: 220 }}>
-      {/* Outer rings */}
+    <div className="relative flex items-center justify-center" style={{ width: 200, height: 200 }}>
       {[1, 2, 3].map(i => (
         <motion.div
           key={i}
           className="absolute rounded-full border"
           style={{
-            width: 100 + i * 40,
-            height: 100 + i * 40,
+            width: 80 + i * 38,
+            height: 80 + i * 38,
             borderColor: `${accent}${thinking ? "55" : "22"}`,
             borderStyle: "dashed",
           }}
@@ -51,27 +73,23 @@ export function GlowingOrb({ listening, thinking, accent }: { listening: boolean
           transition={{ duration: 6 + i * 2, repeat: Infinity, ease: "linear" }}
         />
       ))}
-
-      {/* Glow ring */}
       <motion.div
         className="absolute rounded-full"
         style={{
-          width: 160,
-          height: 160,
+          width: 140,
+          height: 140,
           background: `radial-gradient(circle, ${accent}33 0%, transparent 70%)`,
-          filter: `blur(8px)`,
+          filter: "blur(10px)",
         }}
-        animate={{ scale: listening ? [1, 1.2, 1] : thinking ? [1, 1.1, 1] : [1, 1.04, 1] }}
-        transition={{ duration: listening ? 0.5 : 2, repeat: Infinity }}
+        animate={{ scale: listening ? [1, 1.25, 1] : thinking ? [1, 1.1, 1] : [1, 1.04, 1] }}
+        transition={{ duration: listening ? 0.4 : 2, repeat: Infinity }}
       />
-
-      {/* Core sphere */}
       <motion.div
         className="rounded-full relative overflow-hidden"
         style={{
-          width: 120,
-          height: 120,
-          background: `radial-gradient(circle at 35% 35%, white 0%, ${accent} 30%, #003f40 70%, #000 100%)`,
+          width: 108,
+          height: 108,
+          background: `radial-gradient(circle at 33% 33%, white 0%, ${accent} 28%, #003f40 68%, #000 100%)`,
           boxShadow: `0 0 40px ${accent}, 0 0 80px ${accent}66, 0 0 120px ${accent}33`,
         }}
         animate={{
@@ -82,9 +100,7 @@ export function GlowingOrb({ listening, thinking, accent }: { listening: boolean
         }}
         transition={{ duration: listening ? 0.4 : 2.5, repeat: Infinity }}
       >
-        {/* Specular highlight */}
-        <div className="absolute rounded-full" style={{ width: 40, height: 40, top: 16, left: 16, background: "rgba(255,255,255,0.4)", filter: "blur(8px)" }} />
-        {/* Scanner beam */}
+        <div className="absolute rounded-full" style={{ width: 36, height: 36, top: 14, left: 14, background: "rgba(255,255,255,0.4)", filter: "blur(8px)" }} />
         {thinking && (
           <motion.div
             className="absolute w-full"
@@ -98,8 +114,49 @@ export function GlowingOrb({ listening, thinking, accent }: { listening: boolean
   );
 }
 
+// Source cards shown below AI messages
+function SourceCards({ sources, accent }: { sources: string[]; accent: string }) {
+  if (!sources || sources.length === 0) return null;
+  return (
+    <div className="mt-2">
+      <div className="text-[8px] tracking-widest opacity-40 mb-1">SEARCHED FROM</div>
+      <div className="flex flex-wrap gap-1.5">
+        {sources.slice(0, 4).map((src, i) => {
+          let domain = src;
+          try { domain = new URL(src).hostname.replace("www.", ""); } catch {}
+          return (
+            <a
+              key={i}
+              href={src}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-medium transition-all hover:scale-105"
+              style={{
+                background: `${accent}15`,
+                border: `1px solid ${accent}44`,
+                color: accent,
+                textShadow: `0 0 8px ${accent}66`,
+                boxShadow: `0 0 6px ${accent}22`,
+              }}
+            >
+              <img
+                src={`https://www.google.com/s2/favicons?domain=${domain}&sz=16`}
+                alt=""
+                className="w-3.5 h-3.5 rounded-sm"
+                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+              />
+              <Globe size={9} style={{ flexShrink: 0 }} />
+              {domain}
+            </a>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function JarvisHUD({ conversationId }: { conversationId: number }) {
-  const [messages, setMessages] = useState<Array<{ role: "user" | "ai"; text: string; sources?: string[] }>>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [listening, setListening] = useState(false);
   const [ttsEnabled, setTtsEnabled] = useState(true);
@@ -107,18 +164,21 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
   const [thinking, setThinking] = useState(false);
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [clock, setClock] = useState(new Date());
-  const [accent, setAccent] = useState("#00fff7");
+  const [mediaPreview, setMediaPreview] = useState<{ url: string; name: string; type: "image" | "file" } | null>(null);
+  const [greetingDone, setGreetingDone] = useState(false);
   const chatboxRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Accept accent from parent
-  const accentColor = (window as any).__jarvisAccent || accent;
+  const hud = (window as any).__jarvisAccent || "#00fff7";
 
+  // Clock tick
   useEffect(() => {
     const t = setInterval(() => setClock(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
 
+  // Weather fetch
   useEffect(() => {
     fetch("https://api.open-meteo.com/v1/forecast?latitude=20.5937&longitude=78.9629&current_weather=true")
       .then(r => r.json())
@@ -126,89 +186,109 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
       .catch(() => {});
   }, []);
 
+  // Scroll to bottom
   useEffect(() => {
     if (chatboxRef.current) {
       chatboxRef.current.scrollTop = chatboxRef.current.scrollHeight;
     }
   }, [messages, thinking]);
 
+  // Startup male voice greeting — fires once when HUD mounts
+  useEffect(() => {
+    if (greetingDone) return;
+
+    const doGreet = () => {
+      const utt = new SpeechSynthesisUtterance(
+        "Hello sir. J dot A dot R dot V dot I dot S systems fully operational. All neural cores online. How may I assist you today?"
+      );
+      const voice = getMaleVoice();
+      if (voice) utt.voice = voice;
+      utt.rate = 0.92;
+      utt.pitch = 0.75;
+      utt.volume = 1;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utt);
+      setGreetingDone(true);
+    };
+
+    // Voices may not be loaded yet — wait for them
+    if (window.speechSynthesis.getVoices().length > 0) {
+      doGreet();
+    } else {
+      const handler = () => { doGreet(); window.speechSynthesis.removeEventListener("voiceschanged", handler); };
+      window.speechSynthesis.addEventListener("voiceschanged", handler);
+      // Fallback if event never fires
+      setTimeout(() => { if (!greetingDone) doGreet(); }, 1200);
+    }
+  }, [greetingDone]);
+
   const speak = useCallback((text: string) => {
     if (!ttsEnabled) return;
     window.speechSynthesis.cancel();
     const utt = new SpeechSynthesisUtterance(text);
-    utt.rate = 1;
-    utt.pitch = 0.9;
+    const voice = getMaleVoice();
+    if (voice) utt.voice = voice;
+    utt.rate = 0.95;
+    utt.pitch = 0.8;
     window.speechSynthesis.speak(utt);
   }, [ttsEnabled]);
 
-  const sendMessage = useCallback(async (text: string) => {
-    if (!text.trim()) return;
-    const userText = text.trim();
-    setMessages(prev => [...prev, { role: "user", text: userText }]);
+  const sendMessage = useCallback(async (text: string, media?: { url: string; name: string; type: "image" | "file" }) => {
+    const hasContent = text.trim() || media;
+    if (!hasContent) return;
+
+    // Add user message immediately
+    setMessages(prev => [...prev, {
+      role: "user",
+      text: text.trim(),
+      mediaUrl: media?.url,
+      mediaType: media?.type,
+      mediaName: media?.name,
+    }]);
     setInput("");
+    setMediaPreview(null);
     setThinking(true);
 
+    // If only media, skip AI call
+    if (!text.trim() && media) {
+      setMessages(prev => [...prev, { role: "ai", text: "Media received. Upload a message with it to analyze." }]);
+      setThinking(false);
+      return;
+    }
+
     try {
-      // Check if web search is needed
-      const needsSearch = /\b(current|latest|now|today|score|weather|news|price|stock)\b/i.test(userText);
-
-      const systemPrompt = `You are J.A.R.V.I.S, a highly sophisticated AI assistant with a ${persona} personality. Keep responses concise and direct. Use technical language where appropriate.`;
-
+      const needsSearch = /\b(current|latest|now|today|score|weather|news|price|stock|who|what happened)\b/i.test(text);
       let aiResponse = "";
       let sources: string[] = [];
 
-      if (needsSearch) {
-        const searchRes = await fetch("/api/conversations/" + conversationId + "/messages", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: userText, mode: "search" }),
-        });
+      const body: any = {
+        content: text.trim() + `\n\n[Respond as J.A.R.V.I.S with a ${persona} tone. Be concise and use technical language.]`,
+        mode: needsSearch ? "search" : "chat",
+      };
 
-        if (searchRes.body) {
-          const reader = searchRes.body.getReader();
-          const decoder = new TextDecoder();
-          let buffer = "";
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || "";
-            for (const line of lines) {
-              if (line.startsWith("data: ")) {
-                try {
-                  const data = JSON.parse(line.slice(6));
-                  if (data.content) aiResponse += data.content;
-                  if (data.sources) sources = data.sources;
-                } catch {}
-              }
-            }
-          }
-        }
-      } else {
-        const chatRes = await fetch("/api/conversations/" + conversationId + "/messages", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: userText + `\n\n[Respond as J.A.R.V.I.S with a ${persona} tone. Keep it concise.]`, mode: "chat" }),
-        });
+      const res = await fetch("/api/conversations/" + conversationId + "/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
 
-        if (chatRes.body) {
-          const reader = chatRes.body.getReader();
-          const decoder = new TextDecoder();
-          let buffer = "";
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || "";
-            for (const line of lines) {
-              if (line.startsWith("data: ")) {
-                try {
-                  const data = JSON.parse(line.slice(6));
-                  if (data.content) aiResponse += data.content;
-                } catch {}
-              }
+      if (res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+          for (const line of lines) {
+            if (line.startsWith("data: ")) {
+              try {
+                const data = JSON.parse(line.slice(6));
+                if (data.content) aiResponse += data.content;
+                if (data.sources && data.sources.length) sources = data.sources;
+              } catch {}
             }
           }
         }
@@ -216,9 +296,9 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
 
       if (!aiResponse) aiResponse = "Systems nominal. Query processed.";
       setMessages(prev => [...prev, { role: "ai", text: aiResponse, sources }]);
-      speak(aiResponse.slice(0, 200));
-    } catch (e) {
-      setMessages(prev => [...prev, { role: "ai", text: "ERROR: Connection to AI core lost. Retrying..." }]);
+      speak(aiResponse.slice(0, 250));
+    } catch {
+      setMessages(prev => [...prev, { role: "ai", text: "ERROR: Connection to AI core lost. Please retry." }]);
     } finally {
       setThinking(false);
     }
@@ -227,24 +307,21 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      sendMessage(input);
+      sendMessage(input, mediaPreview || undefined);
     }
   };
 
   const startVoice = useCallback(() => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      alert("Voice recognition not supported in this browser.");
-      return;
-    }
-    const recognition = new SpeechRecognition();
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) { alert("Voice recognition not supported in this browser."); return; }
+    const recognition = new SR();
     recognitionRef.current = recognition;
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.onresult = (e: any) => {
-      const transcript = e.results[0][0].transcript;
-      setInput(transcript);
-      sendMessage(transcript);
+      const t = e.results[0][0].transcript;
+      setInput(t);
+      sendMessage(t);
     };
     recognition.onend = () => setListening(false);
     recognition.onerror = () => setListening(false);
@@ -257,34 +334,38 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
     setListening(false);
   }, []);
 
-  const hud = accentColor;
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const isImage = file.type.startsWith("image/");
+    const url = URL.createObjectURL(file);
+    setMediaPreview({ url, name: file.name, type: isImage ? "image" : "file" });
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
   const padTime = (n: number) => String(n).padStart(2, "0");
 
   return (
     <div
-      className="flex flex-col h-screen overflow-hidden select-none"
-      style={{ background: "#020a0a", fontFamily: "'Orbitron', monospace", color: hud }}
+      className="flex flex-col overflow-hidden"
+      style={{ background: "#020a0a", fontFamily: "'Orbitron', monospace", color: hud, height: "100%", maxHeight: "100%" }}
     >
       {/* HUD top panels */}
-      <div className="flex gap-3 p-3 flex-shrink-0">
+      <div className="flex gap-2 px-3 pt-3 pb-1 flex-shrink-0">
         {/* System panel */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex-1 rounded-xl p-3 border"
-          style={{
-            background: `rgba(0,255,247,0.05)`,
-            borderColor: hud,
-            boxShadow: `0 0 12px ${hud}66, inset 0 0 8px ${hud}22`,
-          }}
+          className="flex-1 rounded-xl p-2.5 border"
+          style={{ background: `rgba(0,255,247,0.05)`, borderColor: hud, boxShadow: `0 0 10px ${hud}55, inset 0 0 6px ${hud}11` }}
         >
-          <div className="text-[9px] opacity-50 tracking-widest mb-1">SYSTEM</div>
-          <div className="text-sm font-bold" style={{ textShadow: `0 0 10px ${hud}` }}>
+          <div className="text-[8px] opacity-50 tracking-widest mb-0.5">SYSTEM</div>
+          <div className="text-xs font-bold" style={{ textShadow: `0 0 10px ${hud}` }}>
             {padTime(clock.getHours())}:{padTime(clock.getMinutes())}:{padTime(clock.getSeconds())}
           </div>
-          <div className="text-[9px] opacity-50 mt-0.5">IND TIME</div>
-          <div className="text-[10px] mt-1 font-semibold">AI: <span style={{ color: "#00ff44" }}>ONLINE</span></div>
-          <div className="text-[9px] opacity-40 mt-0.5">🌐 EN</div>
+          <div className="text-[8px] opacity-40">IND TIME</div>
+          <div className="text-[9px] mt-0.5">AI: <span style={{ color: "#00ff44" }}>ONLINE</span></div>
+          <div className="text-[8px] opacity-40">🌐 EN</div>
         </motion.div>
 
         {/* Weather panel */}
@@ -292,26 +373,22 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="flex-1 rounded-xl p-3 border"
-          style={{
-            background: `rgba(0,255,247,0.05)`,
-            borderColor: hud,
-            boxShadow: `0 0 12px ${hud}66, inset 0 0 8px ${hud}22`,
-          }}
+          className="flex-1 rounded-xl p-2.5 border"
+          style={{ background: `rgba(0,255,247,0.05)`, borderColor: hud, boxShadow: `0 0 10px ${hud}55, inset 0 0 6px ${hud}11` }}
         >
-          <div className="text-[9px] opacity-50 tracking-widest mb-1">WTH (LIVE)</div>
+          <div className="text-[8px] opacity-50 tracking-widest mb-0.5">WTH (LIVE)</div>
           {weather ? (
             <>
               <div className="flex items-center gap-1">
-                <span className="text-lg">{getWeatherIcon(weather.weathercode)}</span>
-                <span className="text-sm font-bold" style={{ textShadow: `0 0 10px ${hud}` }}>{weather.temperature}°C</span>
+                <span>{getWeatherIcon(weather.weathercode)}</span>
+                <span className="text-xs font-bold" style={{ textShadow: `0 0 10px ${hud}` }}>{weather.temperature}°C</span>
               </div>
-              <div className="text-[9px] opacity-60 mt-0.5">{getWeatherDesc(weather.weathercode)}</div>
-              <div className="text-[9px] opacity-40 mt-0.5">WIND {weather.windspeed} km/h</div>
+              <div className="text-[8px] opacity-60">{getWeatherDesc(weather.weathercode)}</div>
+              <div className="text-[8px] opacity-40">💨 {weather.windspeed} km/h</div>
             </>
           ) : (
-            <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1.2 }}>
-              <div className="text-xs opacity-50">SCANNING...</div>
+            <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1 }}>
+              <div className="text-[9px] opacity-50">SCANNING...</div>
             </motion.div>
           )}
         </motion.div>
@@ -321,47 +398,41 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="flex-1 rounded-xl p-3 border"
-          style={{
-            background: `rgba(0,255,247,0.05)`,
-            borderColor: hud,
-            boxShadow: `0 0 12px ${hud}66, inset 0 0 8px ${hud}22`,
-          }}
+          className="flex-1 rounded-xl p-2.5 border"
+          style={{ background: `rgba(0,255,247,0.05)`, borderColor: hud, boxShadow: `0 0 10px ${hud}55, inset 0 0 6px ${hud}11` }}
         >
-          <div className="text-[9px] opacity-50 tracking-widest mb-1">PERSONA</div>
-          <div className="space-y-1">
-            {PERSONAS.slice(0, 3).map(p => (
-              <div
-                key={p}
-                onClick={() => setPersona(p)}
-                className="flex items-center justify-between text-[10px] cursor-pointer px-1 rounded transition-all"
-                style={{
-                  color: persona === p ? hud : `${hud}66`,
-                  fontWeight: persona === p ? 700 : 400,
-                  background: persona === p ? `${hud}15` : "transparent",
-                }}
-              >
-                {p}
-                {persona === p && <span className="text-[8px]">◀</span>}
-              </div>
-            ))}
-          </div>
+          <div className="text-[8px] opacity-50 tracking-widest mb-0.5">PERSONA</div>
+          {PERSONAS.slice(0, 3).map(p => (
+            <div
+              key={p}
+              onClick={() => setPersona(p)}
+              className="flex items-center justify-between cursor-pointer px-1 rounded"
+              style={{
+                fontSize: 9,
+                color: persona === p ? hud : `${hud}55`,
+                fontWeight: persona === p ? 700 : 400,
+                background: persona === p ? `${hud}15` : "transparent",
+              }}
+            >
+              {p}{persona === p && <span style={{ fontSize: 7 }}>◀</span>}
+            </div>
+          ))}
         </motion.div>
       </div>
 
       {/* Glowing orb */}
-      <div className="flex justify-center flex-shrink-0 py-1">
+      <div className="flex justify-center flex-shrink-0 py-0.5">
         <GlowingOrb listening={listening} thinking={thinking} accent={hud} />
       </div>
 
       {/* Chat box */}
       <div
         ref={chatboxRef}
-        className="flex-1 mx-3 mb-2 rounded-xl border overflow-y-auto custom-scrollbar p-3 space-y-2"
+        className="flex-1 mx-3 mb-2 rounded-xl border overflow-y-auto custom-scrollbar p-3 space-y-3"
         style={{
-          background: `rgba(0,255,247,0.03)`,
-          borderColor: `${hud}55`,
-          boxShadow: `0 0 10px ${hud}33, inset 0 0 6px ${hud}11`,
+          background: `rgba(0,255,247,0.02)`,
+          borderColor: `${hud}44`,
+          boxShadow: `0 0 10px ${hud}22, inset 0 0 6px ${hud}08`,
           minHeight: 0,
         }}
       >
@@ -370,9 +441,9 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             className="text-center py-4"
-            style={{ color: `${hud}66`, fontSize: 11 }}
+            style={{ color: `${hud}55`, fontSize: 10, letterSpacing: 2 }}
           >
-            J.A.R.V.I.S SYSTEMS FULLY OPERATIONAL.<br />HOW MAY I ASSIST YOU TODAY?
+            J.A.R.V.I.S SYSTEMS FULLY OPERATIONAL<br />HOW MAY I ASSIST YOU TODAY?
           </motion.div>
         )}
 
@@ -381,55 +452,39 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
             key={i}
             initial={{ opacity: 0, x: msg.role === "user" ? 20 : -20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3 }}
-            className={`text-[12px] leading-relaxed ${msg.role === "user" ? "text-right" : "text-left"}`}
+            transition={{ duration: 0.25 }}
+            className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
           >
-            {/* Sources */}
-            {msg.sources && msg.sources.length > 0 && (
-              <div className="flex flex-wrap gap-1 mb-1 justify-start">
-                {msg.sources.slice(0, 3).map((s, si) => {
-                  try {
-                    const domain = new URL(s).hostname;
-                    return (
-                      <a key={si} href={s} target="_blank" rel="noopener noreferrer"
-                        className="text-[9px] opacity-50 hover:opacity-100 flex items-center gap-0.5"
-                        style={{ color: hud }}
-                      >
-                        <Globe size={8} /> {domain}
-                      </a>
-                    );
-                  } catch { return null; }
-                })}
+            {/* Media preview in message */}
+            {msg.mediaUrl && msg.mediaType === "image" && (
+              <div className="mb-1.5 rounded-xl overflow-hidden border max-w-[200px]" style={{ borderColor: `${hud}44` }}>
+                <img src={msg.mediaUrl} alt={msg.mediaName} className="w-full h-auto max-h-40 object-cover" />
+              </div>
+            )}
+            {msg.mediaUrl && msg.mediaType === "file" && (
+              <div className="mb-1.5 px-3 py-2 rounded-xl border flex items-center gap-2 text-[10px]" style={{ borderColor: `${hud}44`, color: hud, background: `${hud}11` }}>
+                <Paperclip size={12} /> {msg.mediaName}
               </div>
             )}
 
-            <span className="text-[9px] opacity-40 mr-1">{msg.role === "user" ? "USR" : "SYS"}</span>
-            <span style={{ color: msg.role === "user" ? "#ffffff" : hud, textShadow: msg.role === "ai" ? `0 0 8px ${hud}` : "none" }}>
-              {msg.text}
-            </span>
-
-            {/* Bottom sources for AI */}
-            {msg.role === "ai" && msg.sources && msg.sources.length > 0 && (
-              <div className="flex flex-wrap gap-1 mt-1">
-                {msg.sources.slice(0, 3).map((s, si) => {
-                  try {
-                    const domain = new URL(s).hostname;
-                    return (
-                      <a key={si} href={s} target="_blank" rel="noopener noreferrer"
-                        className="text-[9px] opacity-50 hover:opacity-100 flex items-center gap-0.5"
-                        style={{ color: hud }}
-                      >
-                        <Globe size={8} /> {domain}
-                      </a>
-                    );
-                  } catch { return null; }
-                })}
+            {/* Message text */}
+            {msg.text && (
+              <div className="text-[12px] leading-relaxed">
+                <span className="text-[8px] opacity-40 mr-1">{msg.role === "user" ? "USR" : "SYS"}</span>
+                <span style={{ color: msg.role === "user" ? "#ffffff" : hud, textShadow: msg.role === "ai" ? `0 0 8px ${hud}55` : "none" }}>
+                  {msg.text}
+                </span>
               </div>
+            )}
+
+            {/* Source cards */}
+            {msg.role === "ai" && msg.sources && msg.sources.length > 0 && (
+              <SourceCards sources={msg.sources} accent={hud} />
             )}
           </motion.div>
         ))}
 
-        {/* Thinking indicator */}
+        {/* Thinking dots */}
         <AnimatePresence>
           {thinking && (
             <motion.div
@@ -437,9 +492,9 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="flex items-center gap-2"
-              style={{ color: `${hud}99`, fontSize: 11 }}
+              style={{ color: `${hud}88`, fontSize: 10 }}
             >
-              <span className="text-[9px] opacity-40">SYS</span>
+              <span style={{ fontSize: 8, opacity: 0.4 }}>SYS</span>
               <span>Processing</span>
               {[0, 1, 2].map(i => (
                 <motion.span
@@ -454,28 +509,74 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
         </AnimatePresence>
       </div>
 
+      {/* Media preview bar */}
+      <AnimatePresence>
+        {mediaPreview && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="mx-3 mb-1 px-3 py-2 rounded-xl border flex items-center gap-3"
+            style={{ background: `${hud}10`, borderColor: `${hud}44` }}
+          >
+            {mediaPreview.type === "image" ? (
+              <img src={mediaPreview.url} alt="" className="w-10 h-10 rounded-lg object-cover border" style={{ borderColor: `${hud}44` }} />
+            ) : (
+              <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ background: `${hud}22`, border: `1px solid ${hud}44` }}>
+                <Paperclip size={16} style={{ color: hud }} />
+              </div>
+            )}
+            <span className="flex-1 text-[10px] truncate" style={{ color: `${hud}99` }}>{mediaPreview.name}</span>
+            <button onClick={() => setMediaPreview(null)} style={{ color: `${hud}66` }} className="hover:opacity-100 transition-opacity">
+              <X size={14} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Input bar */}
-      <div className="flex gap-2 p-3 pt-0 flex-shrink-0">
+      <div className="flex gap-2 px-3 pb-3 flex-shrink-0">
+        {/* Voice button */}
         <button
           onClick={listening ? stopVoice : startVoice}
-          className="p-3 rounded-xl border transition-all"
+          className="p-2.5 rounded-xl border transition-all flex-shrink-0"
           style={{
-            background: listening ? `${hud}33` : `${hud}11`,
+            background: listening ? "#ff444422" : `${hud}11`,
             borderColor: listening ? "#ff4444" : hud,
             color: listening ? "#ff4444" : hud,
-            boxShadow: listening ? "0 0 12px #ff4444" : `0 0 8px ${hud}44`,
+            boxShadow: listening ? "0 0 14px #ff444466" : `0 0 6px ${hud}33`,
           }}
         >
-          {listening ? <MicOff size={18} /> : <Mic size={18} />}
+          {listening
+            ? <motion.div animate={{ scale: [1, 1.2, 1] }} transition={{ repeat: Infinity, duration: 0.5 }}><MicOff size={17} /></motion.div>
+            : <Mic size={17} />
+          }
         </button>
 
+        {/* File attach */}
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          className="p-2.5 rounded-xl border transition-all flex-shrink-0"
+          style={{ background: `${hud}11`, borderColor: `${hud}66`, color: `${hud}99` }}
+        >
+          <Image size={17} />
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,video/*,.pdf,.txt,.doc,.docx"
+          className="hidden"
+          onChange={handleFileSelect}
+        />
+
+        {/* Text input */}
         <input
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Enter command..."
           disabled={thinking || listening}
-          className="flex-1 px-4 py-3 rounded-xl border outline-none text-[13px]"
+          className="flex-1 px-3 py-2.5 rounded-xl border outline-none text-[12px] min-w-0"
           style={{
             background: "#001919",
             borderColor: hud,
@@ -486,33 +587,35 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
           }}
         />
 
+        {/* Send button */}
         <button
-          onClick={() => sendMessage(input)}
-          disabled={thinking || !input.trim()}
-          className="p-3 rounded-xl border transition-all"
+          onClick={() => sendMessage(input, mediaPreview || undefined)}
+          disabled={thinking || (!input.trim() && !mediaPreview)}
+          className="p-2.5 rounded-xl border transition-all flex-shrink-0"
           style={{
-            background: thinking ? `${hud}11` : `${hud}22`,
+            background: thinking ? `${hud}08` : `${hud}22`,
             borderColor: hud,
             color: hud,
-            boxShadow: `0 0 8px ${hud}44`,
+            boxShadow: `0 0 6px ${hud}33`,
           }}
         >
           {thinking
-            ? <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }}><Search size={18} /></motion.div>
-            : <Send size={18} />
+            ? <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }}><Search size={17} /></motion.div>
+            : <Send size={17} />
           }
         </button>
 
+        {/* TTS toggle */}
         <button
           onClick={() => setTtsEnabled(!ttsEnabled)}
-          className="p-3 rounded-xl border transition-all"
+          className="p-2.5 rounded-xl border transition-all flex-shrink-0"
           style={{
             background: `${hud}11`,
-            borderColor: ttsEnabled ? hud : `${hud}44`,
-            color: ttsEnabled ? hud : `${hud}44`,
+            borderColor: ttsEnabled ? hud : `${hud}33`,
+            color: ttsEnabled ? hud : `${hud}33`,
           }}
         >
-          {ttsEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          {ttsEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
         </button>
       </div>
     </div>
