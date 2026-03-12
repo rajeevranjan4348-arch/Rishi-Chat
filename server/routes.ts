@@ -4,6 +4,8 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import OpenAI, { toFile } from "openai";
+import Anthropic from "@anthropic-ai/sdk";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import express from "express";
 import { Readable } from "stream";
 
@@ -11,6 +13,12 @@ const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
+
+const anthropic = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY || "",
+});
+
+const googleAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || "");
 
 // Web search via Perplexity
 async function webSearch(query: string) {
@@ -178,20 +186,75 @@ export async function registerRoutes(
         }
       }
 
-      // If not using web search or it failed, use OpenAI
+      // If not using web search or it failed, use selected AI model
       if (!usedWebSearch) {
-        const stream = await openai.chat.completions.create({
-          model: "gpt-5.2",
-          messages: chatMessages,
-          stream: true,
-          max_completion_tokens: 8192,
-        });
+        const aiModel = (req.body.aiModel as string) || "gpt";
 
-        for await (const chunk of stream) {
-          const deltaContent = chunk.choices[0]?.delta?.content || "";
-          if (deltaContent) {
-            fullResponse += deltaContent;
-            res.write(`data: ${JSON.stringify({ content: deltaContent })}\n\n`);
+        if (aiModel === "claude") {
+          // Anthropic Claude — extract system prompt separately
+          const systemMsg = chatMessages.find((m: any) => m.role === "system");
+          const userMsgs = chatMessages.filter((m: any) => m.role !== "system").map((m: any) => ({
+            role: m.role === "assistant" ? "assistant" : "user",
+            content: m.content,
+          }));
+
+          const claudeStream = anthropic.messages.stream({
+            model: "claude-opus-4-5",
+            max_tokens: 8192,
+            system: systemMsg?.content || "You are a highly sophisticated AI assistant.",
+            messages: userMsgs,
+          });
+
+          for await (const chunk of claudeStream) {
+            if (chunk.type === "content_block_delta" && chunk.delta.type === "text_delta") {
+              const text = chunk.delta.text;
+              fullResponse += text;
+              res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
+            }
+          }
+
+        } else if (aiModel === "gemini") {
+          // Google Gemini
+          const geminiModel = googleAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+          const systemMsg = chatMessages.find((m: any) => m.role === "system");
+          const history = chatMessages
+            .filter((m: any) => m.role !== "system")
+            .slice(0, -1)
+            .map((m: any) => ({
+              role: m.role === "assistant" ? "model" : "user",
+              parts: [{ text: m.content }],
+            }));
+          const lastMsg = chatMessages[chatMessages.length - 1];
+
+          const chat = geminiModel.startChat({
+            history,
+            systemInstruction: systemMsg?.content,
+          });
+
+          const geminiStream = await chat.sendMessageStream(lastMsg.content);
+          for await (const chunk of geminiStream.stream) {
+            const text = chunk.text();
+            if (text) {
+              fullResponse += text;
+              res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
+            }
+          }
+
+        } else {
+          // Default: OpenAI GPT
+          const stream = await openai.chat.completions.create({
+            model: "gpt-5.2",
+            messages: chatMessages,
+            stream: true,
+            max_completion_tokens: 8192,
+          });
+
+          for await (const chunk of stream) {
+            const deltaContent = chunk.choices[0]?.delta?.content || "";
+            if (deltaContent) {
+              fullResponse += deltaContent;
+              res.write(`data: ${JSON.stringify({ content: deltaContent })}\n\n`);
+            }
           }
         }
       }

@@ -181,12 +181,21 @@ function SourceCards({ sources, accent }: { sources: string[]; accent: string })
   );
 }
 
+type AIModel = "gpt" | "claude" | "gemini";
+
+const AI_MODELS: { id: AIModel; label: string; badge: string; color: string }[] = [
+  { id: "gpt",    label: "GPT",    badge: "GPT-5",         color: "#10a37f" },
+  { id: "claude", label: "Claude", badge: "Claude Opus",   color: "#c77dff" },
+  { id: "gemini", label: "Gemini", badge: "Gemini Flash",  color: "#4285f4" },
+];
+
 export default function JarvisHUD({ conversationId }: { conversationId: number }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [listening, setListening] = useState(false);
   const [ttsEnabled, setTtsEnabled] = useState(true);
   const [persona, setPersona] = useState("Witty");
+  const [aiModel, setAiModel] = useState<AIModel>("gpt");
   const [thinking, setThinking] = useState(false);
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [clock, setClock] = useState(new Date());
@@ -265,6 +274,7 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
       const body: any = {
         content: text.trim() + `\n\n[Respond as J.A.R.V.I.S with a ${persona} tone. Be concise and use technical language.]`,
         mode: needsSearch ? "search" : "chat",
+        aiModel,
       };
 
       const res = await fetch("/api/conversations/" + conversationId + "/messages", {
@@ -420,6 +430,40 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
           ))}
         </motion.div>
       </div>
+
+      {/* AI Model selector row */}
+      <motion.div
+        initial={{ opacity: 0, y: -8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+        className="flex items-center gap-2 px-3 pb-1"
+      >
+        <span className="text-[8px] opacity-40 tracking-widest flex-shrink-0">AI MODEL:</span>
+        <div className="flex gap-1.5">
+          {AI_MODELS.map(m => (
+            <button
+              key={m.id}
+              onClick={() => setAiModel(m.id)}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-bold tracking-wide transition-all"
+              style={{
+                background: aiModel === m.id ? `${m.color}25` : "rgba(255,255,255,0.04)",
+                border: `1px solid ${aiModel === m.id ? m.color : "rgba(255,255,255,0.1)"}`,
+                color: aiModel === m.id ? m.color : "rgba(255,255,255,0.4)",
+                boxShadow: aiModel === m.id ? `0 0 10px ${m.color}44` : "none",
+              }}
+            >
+              {aiModel === m.id && (
+                <motion.span
+                  animate={{ opacity: [0.4, 1, 0.4] }}
+                  transition={{ duration: 1.2, repeat: Infinity }}
+                  style={{ width: 5, height: 5, borderRadius: "50%", background: m.color, display: "inline-block" }}
+                />
+              )}
+              {m.badge}
+            </button>
+          ))}
+        </div>
+      </motion.div>
 
       {/* Glowing orb */}
       <div className="flex justify-center flex-shrink-0 py-0.5">
