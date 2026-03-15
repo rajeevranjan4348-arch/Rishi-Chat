@@ -1,84 +1,88 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, Cpu, Mic, Code2, Zap, Search, FileText, Volume2, ScrollText, MessageSquare } from "lucide-react";
+import {
+  Menu, Cpu, Code2, Zap, Search, FileText, Volume2,
+  ScrollText, Mic, MapPin, Activity
+} from "lucide-react";
 import { JarvisSidebar, type JarvisView } from "@/components/JarvisSidebar";
 import JarvisHUD from "./JarvisHUD";
 import Settings from "./Settings";
 import { ChatArea } from "@/components/ChatArea";
 import { useCreateConversation, useConversations } from "@/hooks/use-conversations";
 
-// Placeholder view for features shown as coming soon
-function FeatureView({ icon: Icon, title, desc, accent }: { icon: React.ElementType; title: string; desc: string; accent: string }) {
+/* ─── Placeholder views ─────────────────────────────── */
+function FeatureView({ icon: Icon, title, desc, accent }: {
+  icon: React.ElementType; title: string; desc: string; accent: string;
+}) {
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-8 text-center" style={{ background: "#060d14" }}>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.8 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="flex flex-col items-center gap-4"
-      >
-        <div className="w-20 h-20 rounded-2xl flex items-center justify-center" style={{ background: `${accent}15`, border: `2px solid ${accent}44`, boxShadow: `0 0 30px ${accent}33` }}>
+    <div className="flex-1 flex flex-col items-center justify-center p-8 text-center relative overflow-hidden" style={{ background: "#04090f" }}>
+      {/* ambient orb */}
+      <div className="absolute rounded-full blur-[120px] opacity-15 animate-orb-drift"
+        style={{ width: 400, height: 400, top: "10%", left: "20%", background: `radial-gradient(circle, ${accent} 0%, transparent 70%)` }} />
+      <motion.div initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} className="relative z-10 flex flex-col items-center gap-5">
+        <div
+          className="w-20 h-20 rounded-2xl flex items-center justify-center liquid-glass"
+          style={{ boxShadow: `0 0 40px ${accent}33, inset 0 1.5px 0 rgba(255,255,255,0.4)` }}
+        >
           <Icon size={36} style={{ color: accent }} />
         </div>
-        <h2 className="text-2xl font-bold text-white">{title}</h2>
-        <p className="text-white/50 max-w-sm text-sm">{desc}</p>
+        <h2 className="text-2xl font-display font-bold text-white">{title}</h2>
+        <p className="text-white/40 max-w-sm text-sm leading-relaxed">{desc}</p>
         <motion.div
-          animate={{ opacity: [0.4, 1, 0.4] }}
+          animate={{ opacity: [0.3, 1, 0.3] }}
           transition={{ duration: 2, repeat: Infinity }}
-          className="text-xs tracking-widest font-mono mt-2"
+          className="text-[11px] tracking-[0.25em] font-mono mt-1"
           style={{ color: accent }}
         >
-          SYSTEM ONLINE · READY
+          SYSTEM READY
         </motion.div>
       </motion.div>
     </div>
   );
 }
 
-// Voice live API view
+/* ─── Voice view ─────────────────────────────────────── */
 function VoiceView({ accent }: { accent: string }) {
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
 
   const toggle = () => {
-    if (listening) {
-      setListening(false);
-      return;
-    }
+    if (listening) { setListening(false); return; }
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) { alert("Not supported"); return; }
+    if (!SR) { alert("Speech recognition not supported"); return; }
     const rec = new SR();
-    rec.continuous = true;
-    rec.interimResults = true;
+    rec.continuous = true; rec.interimResults = true;
     rec.onresult = (e: any) => {
       let text = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        text += e.results[i][0].transcript;
-      }
+      for (let i = e.resultIndex; i < e.results.length; i++) text += e.results[i][0].transcript;
       setTranscript(text);
     };
     rec.onend = () => setListening(false);
-    rec.start();
-    setListening(true);
+    rec.start(); setListening(true);
   };
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center gap-6 p-8" style={{ background: "#060d14" }}>
+    <div className="flex-1 flex flex-col items-center justify-center gap-6 p-8 relative" style={{ background: "#04090f" }}>
+      <div className="absolute rounded-full blur-[100px] opacity-20 animate-orb-drift"
+        style={{ width: 350, height: 350, top: "15%", left: "25%", background: `radial-gradient(circle, ${accent} 0%, transparent 70%)` }} />
       <motion.div
-        className="w-32 h-32 rounded-full flex items-center justify-center cursor-pointer"
+        className="w-36 h-36 rounded-full flex items-center justify-center cursor-pointer liquid-glass relative z-10"
         onClick={toggle}
-        style={{
-          background: listening ? `rgba(255,68,68,0.2)` : `${accent}15`,
-          border: `2px solid ${listening ? "#ff4444" : accent}`,
-          boxShadow: listening ? `0 0 40px #ff444466` : `0 0 30px ${accent}33`,
+        style={listening ? {
+          background: "rgba(255,68,68,0.15)", border: "1px solid rgba(255,68,68,0.45)",
+          boxShadow: "0 0 50px rgba(255,68,68,0.3), inset 0 1.5px 0 rgba(255,255,255,0.3)"
+        } : {
+          background: `${accent}12`, border: `1px solid ${accent}40`,
+          boxShadow: `0 0 40px ${accent}25, inset 0 1.5px 0 rgba(255,255,255,0.35)`
         }}
-        animate={{ scale: listening ? [1, 1.05, 1] : 1 }}
-        transition={{ duration: 0.6, repeat: listening ? Infinity : 0 }}
+        animate={{ scale: listening ? [1, 1.06, 1] : 1 }}
+        transition={{ duration: 0.7, repeat: listening ? Infinity : 0 }}
       >
-        <Mic size={48} style={{ color: listening ? "#ff4444" : accent }} />
+        <Mic size={52} style={{ color: listening ? "#ff4444" : accent }} />
       </motion.div>
-      <p className="text-white/60 text-sm">{listening ? "Listening... Tap to stop" : "Tap to start voice capture"}</p>
+      <p className="text-white/40 text-sm relative z-10">{listening ? "Listening — tap to stop" : "Tap to start voice capture"}</p>
       {transcript && (
-        <div className="max-w-md w-full p-4 rounded-xl border border-white/10 bg-white/5 text-white/80 text-sm">
+        <div className="max-w-md w-full p-5 rounded-2xl liquid-glass-sm text-white/70 text-sm relative z-10 leading-relaxed">
           {transcript}
         </div>
       )}
@@ -86,7 +90,7 @@ function VoiceView({ accent }: { accent: string }) {
   );
 }
 
-// TTS view
+/* ─── TTS view ───────────────────────────────────────── */
 function TTSView({ accent }: { accent: string }) {
   const [text, setText] = useState("");
   const [speaking, setSpeaking] = useState(false);
@@ -97,71 +101,90 @@ function TTSView({ accent }: { accent: string }) {
     if (!text.trim()) return;
     window.speechSynthesis.cancel();
     const utt = new SpeechSynthesisUtterance(text);
-    utt.rate = rate;
-    utt.pitch = pitch;
+    utt.rate = rate; utt.pitch = pitch;
     utt.onstart = () => setSpeaking(true);
     utt.onend = () => setSpeaking(false);
     window.speechSynthesis.speak(utt);
   };
 
   return (
-    <div className="flex-1 flex flex-col p-6 gap-4" style={{ background: "#060d14" }}>
-      <h2 className="text-xl font-bold text-white">Text to Speech</h2>
-      <p className="text-white/50 text-sm">Type text below and JARVIS will speak it</p>
+    <div className="flex-1 flex flex-col p-6 gap-5 overflow-y-auto custom-scrollbar" style={{ background: "#04090f" }}>
+      <div>
+        <h2 className="text-xl font-display font-bold text-white">Text to Speech</h2>
+        <p className="text-white/40 text-sm mt-1">Type text and JARVIS will speak it aloud</p>
+      </div>
       <textarea
         value={text}
         onChange={e => setText(e.target.value)}
         placeholder="Enter text to speak..."
-        className="flex-1 p-4 rounded-xl border text-white/80 text-sm resize-none outline-none min-h-[200px]"
-        style={{ background: "rgba(255,255,255,0.05)", borderColor: `${accent}44`, caretColor: accent }}
+        className="flex-1 p-4 rounded-2xl liquid-glass-sm text-white/80 text-sm resize-none outline-none min-h-[200px]"
+        style={{ caretColor: accent }}
       />
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="text-xs text-white/40 mb-1 block">Rate: {rate.toFixed(1)}x</label>
-          <input type="range" min={0.5} max={2} step={0.1} value={rate} onChange={e => setRate(+e.target.value)} className="w-full" style={{ accentColor: accent }} />
-        </div>
-        <div>
-          <label className="text-xs text-white/40 mb-1 block">Pitch: {pitch.toFixed(1)}</label>
-          <input type="range" min={0.5} max={2} step={0.1} value={pitch} onChange={e => setPitch(+e.target.value)} className="w-full" style={{ accentColor: accent }} />
-        </div>
+      <div className="grid grid-cols-2 gap-4 p-4 rounded-2xl liquid-glass-sm">
+        {[{ label: "Rate", val: rate, set: setRate }, { label: "Pitch", val: pitch, set: setPitch }].map(({ label, val, set }) => (
+          <div key={label}>
+            <div className="text-xs text-white/40 mb-2 font-semibold">{label}: {val.toFixed(1)}</div>
+            <input type="range" min={0.5} max={2} step={0.1} value={val}
+              onChange={e => set(+e.target.value)}
+              className="w-full" style={{ accentColor: accent }} />
+          </div>
+        ))}
       </div>
       <button
         onClick={speak}
         disabled={!text.trim()}
-        className="py-3 px-6 rounded-xl font-medium transition-all"
-        style={{ background: speaking ? `${accent}33` : `${accent}22`, color: accent, border: `1px solid ${accent}55` }}
+        className="py-3.5 px-6 rounded-2xl font-semibold text-sm transition-all liquid-glass-sm disabled:opacity-40"
+        style={{ color: speaking ? "#fff" : accent, background: speaking ? `${accent}22` : `${accent}15`, border: `1px solid ${accent}40` }}
       >
-        {speaking ? "🔊 Speaking..." : "▶ Speak"}
+        {speaking ? "🔊  Speaking..." : "▶  Speak Now"}
       </button>
     </div>
   );
 }
 
-// Logs view
+/* ─── Logs view ──────────────────────────────────────── */
 function LogsView({ accent }: { accent: string }) {
   const logs = [
-    { t: new Date().toLocaleTimeString(), level: "INFO", msg: "Application started" },
-    { t: new Date().toLocaleTimeString(), level: "INFO", msg: "AI core connection established" },
-    { t: new Date().toLocaleTimeString(), level: "INFO", msg: "Web search module loaded" },
-    { t: new Date().toLocaleTimeString(), level: "INFO", msg: "Voice recognition ready" },
-    { t: new Date().toLocaleTimeString(), level: "OK", msg: "All systems operational" },
+    { level: "INFO", msg: "Application started", t: new Date().toLocaleTimeString() },
+    { level: "INFO", msg: "AI core connection established", t: new Date().toLocaleTimeString() },
+    { level: "INFO", msg: "Web search module loaded", t: new Date().toLocaleTimeString() },
+    { level: "INFO", msg: "Voice recognition ready", t: new Date().toLocaleTimeString() },
+    { level: "OK",   msg: "All systems operational", t: new Date().toLocaleTimeString() },
   ];
+  const levelColor: Record<string, string> = { OK: "#00ff88", WARN: "#f59e0b", ERR: "#ff4444", INFO: accent };
+
   return (
-    <div className="flex-1 flex flex-col p-6 gap-4" style={{ background: "#060d14", fontFamily: "'JetBrains Mono', monospace" }}>
-      <h2 className="text-xl font-bold text-white">Application Logs</h2>
-      <div className="flex-1 rounded-xl border border-white/10 bg-black/40 p-4 overflow-y-auto custom-scrollbar space-y-2">
+    <div className="flex-1 flex flex-col p-6 gap-4" style={{ background: "#04090f", fontFamily: "'JetBrains Mono', monospace" }}>
+      <div className="flex items-center gap-3">
+        <Activity size={18} style={{ color: accent }} />
+        <h2 className="text-xl font-display font-bold text-white">System Logs</h2>
+      </div>
+      <div className="flex-1 rounded-2xl liquid-glass-sm p-4 overflow-y-auto custom-scrollbar space-y-3">
         {logs.map((log, i) => (
-          <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.1 }}
+          <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.08 }}
             className="flex items-start gap-3 text-xs">
-            <span className="text-white/30">{log.t}</span>
-            <span className="font-bold" style={{ color: log.level === "OK" ? "#00ff88" : log.level === "WARN" ? "#f59e0b" : log.level === "ERR" ? "#ff4444" : accent }}>[{log.level}]</span>
-            <span className="text-white/70">{log.msg}</span>
+            <span className="text-white/25 flex-shrink-0">{log.t}</span>
+            <span className="font-bold flex-shrink-0" style={{ color: levelColor[log.level] || accent }}>[{log.level}]</span>
+            <span className="text-white/60">{log.msg}</span>
           </motion.div>
         ))}
       </div>
     </div>
   );
 }
+
+/* ─── Main AppShell ──────────────────────────────────── */
+const VIEW_LABELS: Record<JarvisView, string> = {
+  hud: "J.A.R.V.I.S HUD", code: "AI Coder IDE", liquid: "Liquid Chat",
+  pro: "Pro Chat", fast: "Fast Chat", voice: "Voice (Live API)",
+  search: "Search & Maps", transcription: "Transcription",
+  tts: "Text to Speech", logs: "System Logs", settings: "Settings",
+};
+
+const VIEW_COLORS: Partial<Record<JarvisView, string>> = {
+  liquid: "#38bdf8", pro: "#a855f7", fast: "#00ff88", code: "#f59e0b",
+  voice: "#ff6b6b", search: "#fb923c", hud: "#00fff7",
+};
 
 export default function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -171,12 +194,8 @@ export default function AppShell() {
   const { data: conversations } = useConversations();
   const createMutation = useCreateConversation();
 
-  // Set global accent for HUD
-  useEffect(() => {
-    (window as any).__jarvisAccent = accent;
-  }, [accent]);
+  useEffect(() => { (window as any).__jarvisAccent = accent; }, [accent]);
 
-  // Auto-select first conversation or create one
   useEffect(() => {
     if (!activeChatId && conversations && conversations.length > 0) {
       setActiveChatId(conversations[0].id);
@@ -191,85 +210,82 @@ export default function AppShell() {
   };
 
   const handleViewChange = async (v: JarvisView) => {
-    if (["liquid", "pro", "fast"].includes(v)) {
-      await ensureChat();
-    }
+    if (["liquid", "pro", "fast"].includes(v)) await ensureChat();
     setActiveView(v);
   };
 
-  // Top bar color for non-HUD views
-  const topBarStyle = {
-    background: "rgba(6,13,20,0.95)",
-    borderBottom: `1px solid ${accent}22`,
-    backdropFilter: "blur(12px)",
-  };
-
-  const VIEW_LABELS: Record<JarvisView, string> = {
-    hud: "J.A.R.V.I.S HUD",
-    code: "AI Coder IDE",
-    liquid: "Liquid Chat",
-    pro: "Pro Chat (Thinking)",
-    fast: "Fast Chat",
-    voice: "Voice (Live API)",
-    search: "Search & Maps",
-    transcription: "Transcription",
-    tts: "Text to Speech",
-    logs: "Application Logs",
-    settings: "Settings",
-  };
+  const viewColor = VIEW_COLORS[activeView] || accent;
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden" style={{ background: "#060d14" }}>
-      {/* Top navigation bar */}
-      <div className="flex items-center px-4 py-3 flex-shrink-0 z-30" style={topBarStyle}>
+    <div className="flex flex-col h-screen overflow-hidden" style={{ background: "#04090f" }}>
+
+      {/* ─── Top navigation bar — liquid glass ─── */}
+      <div
+        className="flex items-center px-4 py-2.5 flex-shrink-0 z-30 relative liquid-glass-dark"
+        style={{ borderBottom: `1px solid rgba(255,255,255,0.08)`, backdropFilter: "blur(40px) saturate(180%)" }}
+      >
+        {/* Hamburger */}
         <button
           onClick={() => setSidebarOpen(true)}
-          className="p-2 rounded-xl mr-3 transition-all hover:bg-white/10"
-          style={{ color: accent, border: `1px solid ${accent}33` }}
+          className="p-2 rounded-xl mr-3 transition-all hover:bg-white/8 relative overflow-hidden liquid-pill"
+          style={{ color: accent, border: `1px solid ${accent}30` }}
         >
-          <Menu size={20} />
+          <Menu size={18} />
         </button>
-        <div className="flex items-center gap-2">
+
+        {/* View label */}
+        <div className="flex items-center gap-2.5">
           <motion.div
             animate={{ rotate: [0, 360] }}
-            transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
+            transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
             className="w-6 h-6 rounded-lg flex items-center justify-center"
-            style={{ background: `${accent}22`, border: `1px solid ${accent}55` }}
+            style={{ background: `${viewColor}20`, border: `1px solid ${viewColor}45`, boxShadow: `0 0 10px ${viewColor}30` }}
           >
-            <Cpu size={12} style={{ color: accent }} />
+            <Cpu size={12} style={{ color: viewColor }} />
           </motion.div>
-          <span className="text-white font-bold text-sm">{VIEW_LABELS[activeView]}</span>
+          <span className="text-white font-semibold text-sm font-display">{VIEW_LABELS[activeView]}</span>
         </div>
+
+        {/* Right side: AI status + model badge */}
         <div className="ml-auto flex items-center gap-2">
-          <motion.div
-            animate={{ opacity: [0.5, 1, 0.5] }}
-            transition={{ duration: 2, repeat: Infinity }}
-            className="text-[10px] font-mono px-2 py-1 rounded"
-            style={{ color: "#00ff88", background: "rgba(0,255,136,0.1)", border: "1px solid rgba(0,255,136,0.2)" }}
+          {/* Model badge */}
+          <div
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full liquid-pill text-[11px] font-semibold"
+            style={{ color: viewColor, border: `1px solid ${viewColor}35` }}
           >
-            AI: ONLINE
+            <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: viewColor }} />
+            GPT-5
+          </div>
+
+          {/* Online indicator */}
+          <motion.div
+            animate={{ opacity: [0.6, 1, 0.6] }}
+            transition={{ duration: 2, repeat: Infinity }}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full liquid-pill text-[10px] font-mono"
+            style={{ color: "#00ff88", border: "1px solid rgba(0,255,136,0.22)" }}
+          >
+            <div className="w-1.5 h-1.5 rounded-full bg-green-400" />
+            <span className="hidden sm:inline">AI: ONLINE</span>
           </motion.div>
         </div>
       </div>
 
-      {/* Main content */}
+      {/* ─── Main content ─── */}
       <div className="flex-1 overflow-hidden flex flex-col">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeView}
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
             className="flex-1 flex flex-col overflow-hidden"
           >
-            {activeView === "hud" && activeChatId && (
-              <JarvisHUD conversationId={activeChatId} />
-            )}
-
+            {activeView === "hud" && activeChatId && <JarvisHUD conversationId={activeChatId} />}
             {activeView === "hud" && !activeChatId && (
-              <div className="flex-1 flex items-center justify-center" style={{ color: accent }}>
-                <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1.2 }}>
+              <div className="flex-1 flex items-center justify-center">
+                <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1.2 }}
+                  className="font-mono text-sm" style={{ color: accent }}>
                   INITIALIZING...
                 </motion.div>
               </div>
@@ -280,31 +296,20 @@ export default function AppShell() {
             )}
 
             {activeView === "code" && (
-              <FeatureView icon={Code2} title="AI Coder IDE" desc="Write, review, and debug code with AI assistance. Full syntax highlighting and intelligent completions." accent={accent} />
+              <FeatureView icon={Code2} title="AI Coder IDE"
+                desc="Write, review, and debug code with AI-powered assistance, syntax highlighting, and intelligent completions."
+                accent={accent} />
             )}
-
-            {activeView === "voice" && <VoiceView accent={accent} />}
-
-            {activeView === "search" && (
-              <FeatureView icon={Search} title="Search & Maps" desc="Real-time web search with location awareness and map integration powered by JARVIS AI." accent={accent} />
-            )}
-
-            {activeView === "transcription" && (
-              <FeatureView icon={FileText} title="Transcription" desc="Upload audio or video files and get accurate AI-powered transcriptions instantly." accent={accent} />
-            )}
-
-            {activeView === "tts" && <TTSView accent={accent} />}
-
-            {activeView === "logs" && <LogsView accent={accent} />}
-
-            {activeView === "settings" && (
-              <Settings accent={accent} onAccentChange={setAccent} />
-            )}
+            {activeView === "voice"         && <VoiceView accent={accent} />}
+            {activeView === "search"        && <FeatureView icon={Search} title="Search & Maps" desc="Real-time web search with location awareness and map integration powered by JARVIS AI." accent={accent} />}
+            {activeView === "transcription" && <FeatureView icon={FileText} title="Transcription" desc="Upload audio or video files and get accurate AI-powered transcriptions instantly." accent={accent} />}
+            {activeView === "tts"           && <TTSView accent={accent} />}
+            {activeView === "logs"          && <LogsView accent={accent} />}
+            {activeView === "settings"      && <Settings accent={accent} onAccentChange={setAccent} />}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      {/* JARVIS Sidebar */}
       <JarvisSidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}

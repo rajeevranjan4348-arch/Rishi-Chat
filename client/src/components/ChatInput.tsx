@@ -129,8 +129,11 @@ export function ChatInput({ onSend, isStreaming, conversationId }: ChatInputProp
   const isRecording = recordingState === "recording";
 
   return (
-    <div className="relative p-4 md:p-6 w-full max-w-4xl mx-auto">
-      <div className="glass-panel-heavy rounded-3xl p-3 shadow-2xl focus-within:ring-2 focus-within:ring-primary/50 focus-within:border-primary/30 transition-all duration-300 animate-float">
+    <div className="relative px-4 md:px-6 py-3 w-full max-w-3xl mx-auto">
+      <div
+        className="liquid-glass rounded-3xl p-3 transition-all duration-300"
+        style={{ boxShadow: "0 0 0 1px rgba(255,255,255,0.10), 0 20px 60px rgba(0,0,0,0.45), inset 0 1.5px 0 rgba(255,255,255,0.40)" }}
+      >
 
         {/* Mode Selector */}
         <div className="flex items-center gap-2 mb-2 px-2 overflow-x-auto no-scrollbar">
@@ -212,7 +215,7 @@ export function ChatInput({ onSend, isStreaming, conversationId }: ChatInputProp
         </AnimatePresence>
 
         {/* Input Area */}
-        <div className="flex items-end gap-2 bg-black/20 rounded-2xl p-2 border border-white/5">
+        <div className="flex items-end gap-2 rounded-2xl p-2 liquid-glass-input">
           {/* Media Upload Button */}
           <button
             onClick={() => fileInputRef.current?.click()}
@@ -280,8 +283,8 @@ export function ChatInput({ onSend, isStreaming, conversationId }: ChatInputProp
         )}
       </div>
 
-      <div className="text-center mt-3 text-[11px] text-white/30 font-mono">
-        Hold <span className="text-white/50">mic</span> to speak · JARVIS transcribes and replies instantly
+      <div className="text-center mt-2 text-[10px] text-white/20 font-mono tracking-wider">
+        HOLD MIC · SPEAK · JARVIS REPLIES
       </div>
     </div>
   );
