@@ -4,10 +4,11 @@ import remarkGfm from "remark-gfm";
 import { type Message } from "@shared/schema";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
-import { Brain, Code, Eye, Search, FileText, Copy, Check, Cpu } from "lucide-react";
+import { Brain, Code, Eye, Search, FileText, Copy, Check, Cpu, Globe, ExternalLink } from "lucide-react";
 
 interface MessageBubbleProps {
   message: Partial<Message>;
+  streamingSources?: string[];
 }
 
 const MODE_ICONS: Record<string, React.ElementType> = {
@@ -24,7 +25,61 @@ function formatTime(date?: string | Date | null) {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-export function MessageBubble({ message }: MessageBubbleProps) {
+function getDomain(url: string) {
+  try { return new URL(url).hostname.replace("www.", ""); } catch { return url; }
+}
+
+function SourceCards({ sources }: { sources: string[] }) {
+  if (!sources.length) return null;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      className="mt-3 pt-3"
+      style={{ borderTop: "1px solid rgba(255,255,255,0.08)" }}
+    >
+      <div className="flex items-center gap-1.5 mb-2">
+        <Globe className="w-3 h-3 text-amber-400/70" />
+        <span className="text-[10px] font-semibold text-white/35 tracking-widest uppercase">Sources</span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {sources.slice(0, 5).map((src, i) => {
+          const domain = getDomain(src);
+          return (
+            <motion.a
+              key={i}
+              href={src}
+              target="_blank"
+              rel="noopener noreferrer"
+              initial={{ opacity: 0, scale: 0.85 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: i * 0.06, duration: 0.25 }}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-medium transition-all hover:scale-105 hover:brightness-110 group"
+              style={{
+                background: "rgba(245,158,11,0.10)",
+                border: "1px solid rgba(245,158,11,0.28)",
+                color: "rgba(245,158,11,0.85)",
+                boxShadow: "0 0 8px rgba(245,158,11,0.10)",
+              }}
+            >
+              <img
+                src={`https://www.google.com/s2/favicons?domain=${domain}&sz=16`}
+                alt=""
+                className="w-3.5 h-3.5 rounded-sm flex-shrink-0"
+                onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
+              />
+              <span className="max-w-[120px] truncate">{domain}</span>
+              <ExternalLink className="w-2.5 h-2.5 opacity-0 group-hover:opacity-70 transition-opacity flex-shrink-0" />
+            </motion.a>
+          );
+        })}
+      </div>
+    </motion.div>
+  );
+}
+
+export function MessageBubble({ message, streamingSources }: MessageBubbleProps) {
   const isUser = message.role === "user";
   const ModeIcon = message.mode ? MODE_ICONS[message.mode] : null;
   const [copied, setCopied] = useState(false);
@@ -35,6 +90,12 @@ export function MessageBubble({ message }: MessageBubbleProps) {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  // Parse DB-stored sources or use streaming sources
+  let sources: string[] = streamingSources || [];
+  if (!sources.length && (message as any).webSources) {
+    try { sources = JSON.parse((message as any).webSources); } catch {}
+  }
 
   return (
     <motion.div
@@ -86,7 +147,6 @@ export function MessageBubble({ message }: MessageBubbleProps) {
               animate={{ scale: 1, opacity: 1 }}
               transition={{ delay: 0.1 }}
               className="absolute -top-3 -left-2 flex items-center gap-1 px-2 py-0.5 rounded-full liquid-pill text-[10px] font-semibold text-cyan-400"
-              style={{ fontSize: "10px" }}
             >
               <ModeIcon className="w-3 h-3" />
               {message.mode?.toUpperCase()}
@@ -102,6 +162,11 @@ export function MessageBubble({ message }: MessageBubbleProps) {
               {message.content || ""}
             </ReactMarkdown>
           </div>
+
+          {/* Source cards — inside bubble, below content */}
+          {!isUser && sources.length > 0 && (
+            <SourceCards sources={sources} />
+          )}
         </div>
 
         {/* Footer row: timestamp + copy */}
@@ -113,7 +178,6 @@ export function MessageBubble({ message }: MessageBubbleProps) {
             {formatTime((message as any).createdAt)}
           </span>
 
-          {/* Copy button — visible on hover */}
           <AnimatePresence>
             {hovered && (
               <motion.button

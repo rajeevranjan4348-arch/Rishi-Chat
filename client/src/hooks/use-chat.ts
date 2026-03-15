@@ -5,14 +5,15 @@ import { api, buildUrl } from "@shared/routes";
 export function useChatStream(conversationId: number) {
   const queryClient = useQueryClient();
   const [streamingMessage, setStreamingMessage] = useState("");
+  const [streamingSources, setStreamingSources] = useState<string[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [pendingUserMessage, setPendingUserMessage] = useState<string | null>(null);
 
   const sendMessage = async (content: string, mode: string) => {
-    // Show user message immediately (optimistic)
     setPendingUserMessage(content);
     setIsStreaming(true);
     setStreamingMessage("");
+    setStreamingSources([]);
 
     try {
       const url = buildUrl(api.messages.create.path, { id: conversationId });
@@ -48,6 +49,9 @@ export function useChatStream(conversationId: number) {
               if (data.content) {
                 setStreamingMessage((prev) => prev + data.content);
               }
+              if (data.sources && Array.isArray(data.sources)) {
+                setStreamingSources(data.sources);
+              }
             } catch (e) {
               // Ignore partial JSON parse errors
             }
@@ -59,13 +63,13 @@ export function useChatStream(conversationId: number) {
     } finally {
       setIsStreaming(false);
       setStreamingMessage("");
+      setStreamingSources([]);
       setPendingUserMessage(null);
-      // Invalidate to fetch both the user and assistant messages from DB
       queryClient.invalidateQueries({
         queryKey: [api.conversations.get.path, conversationId],
       });
     }
   };
 
-  return { sendMessage, streamingMessage, isStreaming, pendingUserMessage };
+  return { sendMessage, streamingMessage, streamingSources, isStreaming, pendingUserMessage };
 }
