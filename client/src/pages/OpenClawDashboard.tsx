@@ -2,14 +2,16 @@ import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Fingerprint, Mic, Brain, Zap, Shield, Activity, Cpu,
-  Terminal, Eye, Globe, ListTodo, Volume2, X, ChevronRight,
+  Terminal, Eye, Globe, ListTodo, X, ChevronRight, ExternalLink,
 } from "lucide-react";
+import { resolveApp, getLaunchUrl } from "@/lib/urlResolver";
 
 const OPENCLAW_COLOR = "#ff4ecd";
 
 const BOOT_LINES = [
   "Initializing OpenClaw Neural Core...",
   "Loading voice command matrix...",
+  "Loading AppLauncher module...",
   "Calibrating automation protocols...",
   "Real-time command channel: OPEN",
   "System monitoring: ACTIVE",
@@ -35,14 +37,30 @@ const TRIGGER_COMMANDS = [
   "rishi open control center",
 ];
 
+/* ── Quick-launch app map (mirrors Android HashMap<String,String> appMap) ── */
+const QUICK_APPS = [
+  { key: "youtube",   label: "YouTube",   icon: "▶️", color: "#ff0000" },
+  { key: "whatsapp",  label: "WhatsApp",  icon: "💬", color: "#25d366" },
+  { key: "instagram", label: "Instagram", icon: "📸", color: "#e1306c" },
+  { key: "chrome",    label: "Chrome",    icon: "🌐", color: "#4285f4" },
+  { key: "google",    label: "Google",    icon: "🔍", color: "#4285f4" },
+  { key: "gmail",     label: "Gmail",     icon: "📧", color: "#ea4335" },
+  { key: "spotify",   label: "Spotify",   icon: "🎵", color: "#1db954" },
+  { key: "twitter",   label: "X",         icon: "𝕏",  color: "#000000" },
+  { key: "netflix",   label: "Netflix",   icon: "🎬", color: "#e50914" },
+  { key: "telegram",  label: "Telegram",  icon: "✈️", color: "#2aabee" },
+  { key: "discord",   label: "Discord",   icon: "🎮", color: "#5865f2" },
+  { key: "amazon",    label: "Amazon",    icon: "🛒", color: "#ff9900" },
+];
+
 interface SystemStat { label: string; value: string; color: string }
 
 function useSystemStats(): SystemStat[] {
   const [stats, setStats] = useState<SystemStat[]>([
-    { label: "CPU LOAD",   value: "0%",  color: "#00ff88" },
-    { label: "MEMORY",     value: "0%",  color: "#38bdf8" },
+    { label: "CPU LOAD",   value: "0%",    color: "#00ff88" },
+    { label: "MEMORY",     value: "0%",    color: "#38bdf8" },
     { label: "UPTIME",     value: "00:00", color: OPENCLAW_COLOR },
-    { label: "AI THREADS", value: "0",   color: "#f59e0b" },
+    { label: "AI THREADS", value: "0",     color: "#f59e0b" },
   ]);
   const startRef = useRef(Date.now());
 
@@ -64,14 +82,40 @@ function useSystemStats(): SystemStat[] {
   return stats;
 }
 
+/* ── AppLauncher: mirrors Android AppLauncher.openApp() ── */
+function launchApp(appKey: string): { name: string; icon: string } | null {
+  const resolved = resolveApp(appKey);
+  if (!resolved) return null;
+  const url = getLaunchUrl(resolved);
+  window.open(url, "_blank", "noopener,noreferrer");
+  return { name: resolved.name, icon: resolved.icon };
+}
+
+/* ── processVoiceCommand: mirrors Android processVoiceCommand() ── */
+function processVoiceCommand(text: string): string | null {
+  const lower = text.toLowerCase().trim();
+  // "Rishi open X" / "open X" / "launch X" — same logic as Android
+  const match = lower.match(
+    /^(?:(?:rishi|jarvis|hey|ok|please)\s+)?(?:open|launch|start|go to|visit|show)\s+(.+)$/
+  );
+  if (match) {
+    const appName = match[1].trim();
+    const result = launchApp(appName);
+    if (result) return `Launching ${result.name} ${result.icon}`;
+  }
+  return null;
+}
+
 export default function OpenClawDashboard() {
   const [booted, setBooted] = useState(false);
   const [bootLines, setBootLines] = useState<string[]>([]);
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
-  const [commandLog, setCommandLog] = useState<{ cmd: string; t: string }[]>([]);
+  const [commandLog, setCommandLog] = useState<{ cmd: string; result: string; t: string }[]>([]);
   const [activeFeature, setActiveFeature] = useState<string | null>(null);
+  const [lastLaunched, setLastLaunched] = useState<string | null>(null);
   const stats = useSystemStats();
+  const recRef = useRef<any>(null);
 
   useEffect(() => {
     let i = 0;
@@ -81,30 +125,40 @@ export default function OpenClawDashboard() {
         i++;
       } else {
         clearInterval(interval);
-        setTimeout(() => setBooted(true), 600);
+        setTimeout(() => setBooted(true), 500);
       }
-    }, 280);
+    }, 260);
     return () => clearInterval(interval);
   }, []);
 
   const toggleVoice = () => {
-    if (listening) { setListening(false); return; }
+    if (listening) {
+      recRef.current?.stop();
+      setListening(false);
+      return;
+    }
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) { alert("Speech recognition not supported. Use Chrome or Edge."); return; }
     const rec = new SR();
+    recRef.current = rec;
     rec.continuous = true;
     rec.interimResults = true;
     rec.onresult = (e: any) => {
       let text = "";
       for (let i = e.resultIndex; i < e.results.length; i++) text += e.results[i][0].transcript;
       setTranscript(text);
-      const lower = text.toLowerCase();
+
       if (e.results[e.results.length - 1].isFinal) {
+        const finalText = text.trim();
         const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-        setCommandLog(prev => [{ cmd: text.trim(), t }, ...prev].slice(0, 20));
+
+        // processVoiceCommand — mirrors Android logic
+        const launchResult = processVoiceCommand(finalText);
+        const resultLabel = launchResult ?? "Command received";
+        if (launchResult) setLastLaunched(launchResult);
+
+        setCommandLog(prev => [{ cmd: finalText, result: resultLabel, t }, ...prev].slice(0, 20));
         setTranscript("");
-        const matchedFeature = FEATURES.find(f => lower.includes(f.label.toLowerCase()));
-        if (matchedFeature) setActiveFeature(matchedFeature.label);
       }
     };
     rec.onend = () => setListening(false);
@@ -136,9 +190,9 @@ export default function OpenClawDashboard() {
             transition={{ duration: 0.5 }}
           >
             <motion.div
-              className="w-28 h-28 rounded-full flex items-center justify-center relative"
+              className="w-28 h-28 rounded-full flex items-center justify-center"
               style={{ background: `radial-gradient(circle at 33% 28%, rgba(255,255,255,0.25) 0%, ${OPENCLAW_COLOR}99 30%, ${OPENCLAW_COLOR}55 55%, #200010 80%, #05000a 100%)`, boxShadow: `0 0 50px ${OPENCLAW_COLOR}88, 0 0 100px ${OPENCLAW_COLOR}33` }}
-              animate={{ boxShadow: [`0 0 50px ${OPENCLAW_COLOR}88, 0 0 100px ${OPENCLAW_COLOR}33`, `0 0 80px ${OPENCLAW_COLOR}cc, 0 0 160px ${OPENCLAW_COLOR}55`, `0 0 50px ${OPENCLAW_COLOR}88, 0 0 100px ${OPENCLAW_COLOR}33`] }}
+              animate={{ boxShadow: [`0 0 50px ${OPENCLAW_COLOR}88`, `0 0 80px ${OPENCLAW_COLOR}cc`, `0 0 50px ${OPENCLAW_COLOR}88`] }}
               transition={{ duration: 2, repeat: Infinity }}
             >
               <Fingerprint size={52} style={{ color: OPENCLAW_COLOR }} />
@@ -151,7 +205,8 @@ export default function OpenClawDashboard() {
               style={{ background: "rgba(255,78,205,0.05)", border: `1px solid ${OPENCLAW_COLOR}22` }}>
               {bootLines.map((line, i) => (
                 <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
-                  className="flex items-center gap-2" style={{ color: i === bootLines.length - 1 ? OPENCLAW_COLOR : "rgba(255,255,255,0.55)" }}>
+                  className="flex items-center gap-2"
+                  style={{ color: i === bootLines.length - 1 ? OPENCLAW_COLOR : "rgba(255,255,255,0.55)" }}>
                   <ChevronRight size={10} style={{ color: OPENCLAW_COLOR, flexShrink: 0 }} />
                   {line}
                   {i === bootLines.length - 1 && (
@@ -210,33 +265,83 @@ export default function OpenClawDashboard() {
             ))}
           </div>
 
+          {/* ── AppLauncher Panel ── */}
+          <div className="rounded-2xl overflow-hidden"
+            style={{ background: `${OPENCLAW_COLOR}07`, border: `1px solid ${OPENCLAW_COLOR}22` }}>
+            <div className="flex items-center gap-2 px-4 py-2.5"
+              style={{ borderBottom: `1px solid ${OPENCLAW_COLOR}15` }}>
+              <ExternalLink size={13} style={{ color: OPENCLAW_COLOR }} />
+              <span className="text-[10px] font-bold tracking-widest text-white/50 uppercase">App Launcher</span>
+              <span className="ml-auto text-[9px] font-mono" style={{ color: `${OPENCLAW_COLOR}55` }}>
+                Say: "Rishi open YouTube"
+              </span>
+            </div>
+            <div className="p-3 grid grid-cols-4 sm:grid-cols-6 gap-2">
+              {QUICK_APPS.map(({ key, label, icon, color }) => (
+                <motion.button
+                  key={key}
+                  onClick={() => {
+                    const result = launchApp(key);
+                    if (result) {
+                      const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+                      setLastLaunched(`${result.name} ${result.icon}`);
+                      setCommandLog(prev => [{ cmd: `open ${label}`, result: `Launched ${result.name} ${result.icon}`, t }, ...prev].slice(0, 20));
+                    }
+                  }}
+                  whileTap={{ scale: 0.93 }}
+                  className="flex flex-col items-center gap-1.5 py-3 rounded-xl transition-all"
+                  style={{ background: `${color}0d`, border: `1px solid ${color}25` }}
+                >
+                  <span className="text-xl leading-none">{icon}</span>
+                  <span className="text-[10px] font-medium text-white/60">{label}</span>
+                </motion.button>
+              ))}
+            </div>
+
+            {/* Last launched toast */}
+            <AnimatePresence>
+              {lastLaunched && (
+                <motion.div
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="mx-3 mb-3 px-4 py-2 rounded-xl flex items-center justify-between text-[11px] font-mono"
+                  style={{ background: `${OPENCLAW_COLOR}10`, border: `1px solid ${OPENCLAW_COLOR}30`, color: `${OPENCLAW_COLOR}cc` }}
+                >
+                  <span>✓ {lastLaunched} opened</span>
+                  <button onClick={() => setLastLaunched(null)} className="text-white/25 hover:text-white/60 transition-all">
+                    <X size={11} />
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
           {/* Voice command module */}
           <div className="rounded-2xl p-4 space-y-3"
-            style={{ background: `${OPENCLAW_COLOR}08`, border: `1px solid ${OPENCLAW_COLOR}22`, boxShadow: `0 0 20px ${OPENCLAW_COLOR}0a` }}>
+            style={{ background: `${OPENCLAW_COLOR}08`, border: `1px solid ${OPENCLAW_COLOR}22` }}>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Mic size={15} style={{ color: OPENCLAW_COLOR }} />
                 <span className="text-[11px] font-bold tracking-widest text-white/60 uppercase">Voice Control</span>
               </div>
               <span className="text-[9px] font-mono" style={{ color: `${OPENCLAW_COLOR}66` }}>
-                Trigger: "open claw" · "rishi activate system"
+                "Rishi open WhatsApp" · "open chrome"
               </span>
             </div>
 
             <motion.button
               onClick={toggleVoice}
               whileTap={{ scale: 0.95 }}
-              className="w-full py-3.5 rounded-xl flex items-center justify-center gap-3 font-bold text-sm transition-all"
+              className="w-full py-3.5 rounded-xl flex items-center justify-center gap-3 font-bold text-sm"
               style={listening ? {
                 background: "rgba(255,68,68,0.18)",
                 border: "1px solid rgba(255,68,68,0.5)",
                 color: "#ff4444",
-                boxShadow: "0 0 20px rgba(255,68,68,0.25)",
               } : {
                 background: `${OPENCLAW_COLOR}15`,
                 border: `1px solid ${OPENCLAW_COLOR}45`,
                 color: OPENCLAW_COLOR,
-                boxShadow: `0 0 16px ${OPENCLAW_COLOR}18`,
               }}
               animate={listening ? { scale: [1, 1.01, 1] } : {}}
               transition={{ duration: 0.6, repeat: listening ? Infinity : 0 }}
@@ -287,7 +392,7 @@ export default function OpenClawDashboard() {
                     key={label}
                     onClick={() => setActiveFeature(isActive ? null : label)}
                     whileTap={{ scale: 0.97 }}
-                    className="p-3 rounded-xl text-left transition-all"
+                    className="p-3 rounded-xl text-left"
                     style={{
                       background: isActive ? `${color}18` : `${color}08`,
                       border: `1px solid ${isActive ? color + "50" : color + "20"}`,
@@ -298,11 +403,8 @@ export default function OpenClawDashboard() {
                     <div className="text-[11px] font-bold text-white/80">{label}</div>
                     <div className="text-[9px] text-white/35 mt-0.5 leading-tight">{desc}</div>
                     {isActive && (
-                      <motion.div
-                        initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                        className="mt-1.5 text-[9px] font-mono tracking-wider"
-                        style={{ color }}
-                      >
+                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                        className="mt-1.5 text-[9px] font-mono tracking-wider" style={{ color }}>
                         ● ACTIVE
                       </motion.div>
                     )}
@@ -327,16 +429,19 @@ export default function OpenClawDashboard() {
                 </button>
               )}
             </div>
-            <div className="px-4 py-3 space-y-1.5 min-h-[80px] max-h-[160px] overflow-y-auto custom-scrollbar font-mono text-[11px]">
+            <div className="px-4 py-3 space-y-2 min-h-[80px] max-h-[180px] overflow-y-auto custom-scrollbar font-mono text-[11px]">
               {commandLog.length === 0 ? (
-                <div className="text-white/20 italic text-xs pt-2">No commands yet. Use voice or type trigger phrases.</div>
+                <div className="text-white/20 italic text-xs pt-2">No commands yet. Tap an app above or use voice.</div>
               ) : (
                 commandLog.map((entry, i) => (
                   <motion.div key={i} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}
                     className="flex items-start gap-3">
                     <span className="text-white/25 flex-shrink-0">{entry.t}</span>
                     <span style={{ color: `${OPENCLAW_COLOR}bb` }}>›</span>
-                    <span className="text-white/65">{entry.cmd}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-white/65 truncate">{entry.cmd}</div>
+                      <div className="text-[9px] mt-0.5" style={{ color: "#00ff88" }}>{entry.result}</div>
+                    </div>
                   </motion.div>
                 ))
               )}
