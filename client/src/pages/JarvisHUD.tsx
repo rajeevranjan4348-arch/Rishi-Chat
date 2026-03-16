@@ -7,7 +7,7 @@ import { JarvisDashboard } from "@/components/JarvisDashboard";
 import { AppsGrid } from "@/components/AppsGrid";
 import { detectEmotion } from "@/lib/emotions";
 import { detectLanguage, type LangResult } from "@/lib/detectLanguage";
-import { resolveApp, getLaunchUrl } from "@/lib/urlResolver";
+import { resolveApp, getLaunchUrl, extractOpenTags } from "@/lib/urlResolver";
 import { executeCommand } from "@/lib/commandEngine";
 
 /* ─── Constants ─────────────────────────────────────────── */
@@ -136,7 +136,7 @@ async function runBootChecks(
   let online = navigator.onLine;
   if (online) {
     try {
-      await fetch("https://dns.google/resolve?name=google.com&type=A", { signal: AbortSignal.timeout(3000) });
+      await fetch("https://dns.google.com/resolve?name=google.com&type=A", { signal: AbortSignal.timeout(3000) });
       online = true;
     } catch { online = navigator.onLine; }
   }
@@ -700,7 +700,24 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
       for (const r of remMatches) {
         fetch("/api/reminders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: r[1].trim() }) }).catch(() => {});
       }
-      finalReply = finalReply.replace(/\[(MEMORY|REMINDER):[^\]]+\]/g, "").trim();
+
+      // ── Auto-open Apps ──────────────────────────────────
+      const { apps: autoOpenApps } = extractOpenTags(finalReply);
+      if (autoOpenApps.length > 0) {
+        // Automatically open the first app/url if it's a new AI response
+        const appUrl = getLaunchUrl(autoOpenApps[0]);
+        setTimeout(() => {
+          window.open(appUrl, "_blank", "noopener,noreferrer");
+          
+          // Track recently opened app
+          const recent = JSON.parse(localStorage.getItem("jarvis_recent_apps") || "[]");
+          const updated = [autoOpenApps[0].name, ...recent.filter((n: string) => n !== autoOpenApps[0].name)].slice(0, 8);
+          localStorage.setItem("jarvis_recent_apps", JSON.stringify(updated));
+          window.dispatchEvent(new CustomEvent("jarvis_recent_apps_update"));
+        }, 800);
+      }
+
+      finalReply = finalReply.replace(/\[(MEMORY|REMINDER|OPEN):[^\]]+\]/g, "").trim();
 
       setLastAiMessage(finalReply);
       setMessages(prev => [...prev, { role: "ai", text: finalReply, sources }]);

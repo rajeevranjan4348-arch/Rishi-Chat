@@ -184,6 +184,14 @@ const AppController = {
     if (!resolved) return null;
     const url = getLaunchUrl(resolved);
     window.open(url, "_blank", "noopener,noreferrer");
+    
+    // Track recently opened app
+    try {
+      const recent = JSON.parse(localStorage.getItem("jarvis_recent_apps") || "[]");
+      const updated = [resolved.name, ...recent.filter((n: string) => n !== resolved.name)].slice(0, 8);
+      localStorage.setItem("jarvis_recent_apps", JSON.stringify(updated));
+    } catch {}
+
     const isAndroid = /Android/i.test(navigator.userAgent);
     return {
       success: true,
@@ -234,7 +242,7 @@ export async function executeCommand(raw: string): Promise<CommandResult | null>
     return InternetController.search(searchMatch[1]);
 
   /* ── App open (last resort, mirrors AppController.openApp) ── */
-  const openMatch = cmd.match(/^(?:open|launch|start|go to|show|visit)\s+(.+)$/);
+  const openMatch = cmd.match(/^(?:open|launch|start|go to|show|visit|check|view|run)\s+(.+)$/);
   if (openMatch && openMatch[1]) {
     const result = AppController.openApp(openMatch[1].trim());
     if (result) return result;

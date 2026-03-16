@@ -342,7 +342,7 @@
   @apply border-l-2 border-primary/50 pl-4 py-1 text-white/70 italic rounded-r-lg;
   background: rgba(0, 255, 247, 0.04);
 }
-.prose h1, .prose h2, .prose h3 { @apply font-display text-white font-semibold mt-4 mb-2; }
+.prose h1, .prose h2, .prose h3 { font-family: var(--font-display); @apply text-white font-semibold mt-4 mb-2; }
 .prose table { @apply w-full text-sm border-collapse my-4; }
 .prose th { @apply text-left px-3 py-2 text-white/60 font-semibold border-b border-white/10; }
 .prose td { @apply px-3 py-2 border-b border-white/5 text-white/80; }

@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useConversation } from "@/hooks/use-conversations";
+import { extractOpenTags, getLaunchUrl } from "@/lib/urlResolver";
+import { useConversation, useCreateConversation } from "@/hooks/use-conversations";
 import { useChatStream } from "@/hooks/use-chat";
 import { MessageBubble } from "./MessageBubble";
 import { ThinkingIndicator } from "./ThinkingIndicator";
 import { ChatInput } from "./ChatInput";
 import { Loader2, Plus, Sparkles, Zap, Code2, Globe, Brain } from "lucide-react";
-import { useCreateConversation } from "@/hooks/use-conversations";
 
 interface ChatAreaProps {
   chatId: number | null;
@@ -50,6 +50,20 @@ export function ChatArea({ chatId }: ChatAreaProps) {
     }
   }, [conversation?.messages, streamingMessage, pendingUserMessage]);
 
+  const handleSend = async (text: string, mode: string) => {
+    const response = await sendMessage(text, mode);
+    if (response) {
+      const { apps } = extractOpenTags(response);
+      if (apps.length > 0) {
+        setTimeout(() => {
+          apps.forEach(app => {
+            window.open(getLaunchUrl(app), "_blank", "noopener,noreferrer");
+          });
+        }, 1000);
+      }
+    }
+  };
+
   if (!chatId) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-8 text-center relative overflow-hidden">
@@ -91,7 +105,7 @@ export function ChatArea({ chatId }: ChatAreaProps) {
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 + i * 0.07, ease: [0.22, 1, 0.36, 1] }}
-                onClick={() => sendMessage(s.text, "chat")}
+                onClick={() => handleSend(s.text, "chat")}
                 className="group flex items-start gap-3 p-4 rounded-2xl liquid-glass-sm text-left hover:-translate-y-1 transition-all duration-300"
                 style={{ boxShadow: `0 0 0 1px rgba(255,255,255,0.08)` }}
               >
@@ -178,7 +192,7 @@ export function ChatArea({ chatId }: ChatAreaProps) {
 
       {/* Bottom input area */}
       <div className="bg-gradient-to-t from-background via-background/95 to-transparent pt-4 pb-2 relative z-20">
-        <ChatInput onSend={sendMessage} isStreaming={isStreaming} conversationId={chatId || undefined} />
+        <ChatInput onSend={handleSend} isStreaming={isStreaming} conversationId={chatId || undefined} />
       </div>
     </div>
   );

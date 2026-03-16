@@ -87,11 +87,35 @@ const APP_MAP: Record<string, ResolvedApp> = {
   gaana:             { name: "Gaana",          url: "https://gaana.com",                        androidPackage: "com.gaana",                               icon: "🎶", color: "#e72c30", category: "Entertainment" },
   "wynk music":      { name: "Wynk Music",     url: "https://wynk.in",                          androidPackage: "com.bsbportal.music",                     icon: "🎵", color: "#5433ff", category: "Entertainment" },
   "jio saavn":       { name: "JioSaavn",       url: "https://saavn.com",                        androidPackage: "com.jio.media.jiobeats",                  icon: "🎵", color: "#2bc5b4", category: "Entertainment" },
+  wynk:              { name: "Wynk Music",     url: "https://wynk.in",                          androidPackage: "com.bsbportal.music",                     icon: "🎵", color: "#5433ff", category: "Entertainment" },
+  saavn:             { name: "JioSaavn",       url: "https://saavn.com",                        androidPackage: "com.jio.media.jiobeats",                  icon: "🎵", color: "#2bc5b4", category: "Entertainment" },
+  "apple music":     { name: "Apple Music",    url: "https://music.apple.com",                  androidPackage: "com.apple.android.music",                 icon: "🍎", color: "#fa233b", category: "Entertainment" },
+  applemusic:        { name: "Apple Music",    url: "https://music.apple.com",                  androidPackage: "com.apple.android.music",                 icon: "🍎", color: "#fa233b", category: "Entertainment" },
+  "amazon music":    { name: "Amazon Music",   url: "https://music.amazon.com",                 androidPackage: "com.amazon.mp3",                          icon: "🎵", color: "#00a8e0", category: "Entertainment" },
+  amznmusic:         { name: "Amazon Music",   url: "https://music.amazon.com",                 androidPackage: "com.amazon.mp3",                          icon: "🎵", color: "#00a8e0", category: "Entertainment" },
+  jiosaavn:          { name: "JioSaavn",       url: "https://saavn.com",                        androidPackage: "com.jio.media.jiobeats",                  icon: "🎵", color: "#2bc5b4", category: "Entertainment" },
+  hungama:           { name: "Hungama",        url: "https://hungama.com",                      androidPackage: "com.hungama.myplay.activity",             icon: "🎵", color: "#ff0000", category: "Entertainment" },
+
+  // ── AI Tools ───────────────────────────────────────────
+  chatgpt:           { name: "ChatGPT",        url: "https://chatgpt.com",                      androidPackage: "com.openai.chatgpt",                      icon: "🤖", color: "#10a37f", category: "AI" },
+  claude:            { name: "Claude",         url: "https://claude.ai",                       androidPackage: "ai.anthropic.claude",                     icon: "🧪", color: "#d97757", category: "AI" },
+  gemini:            { name: "Gemini",         url: "https://gemini.google.com",                androidPackage: "com.google.android.apps.bard",            icon: "♊", color: "#4285f4", category: "AI" },
+  perplexity:        { name: "Perplexity",     url: "https://perplexity.ai",                   androidPackage: "ai.perplexity.perplexity",                 icon: "🔍", color: "#191919", category: "AI" },
+  midjourney:        { name: "Midjourney",     url: "https://midjourney.com",                   androidPackage: "com.midjourney.android",                  icon: "🎨", color: "#ffffff", category: "AI" },
+  copilot:           { name: "Microsoft Copilot",url: "https://copilot.microsoft.com",           androidPackage: "com.microsoft.copilot",                   icon: "🤖", color: "#00a8e0", category: "AI" },
+
+  // ── Browsers & Social extras ───────────────────────────────
+  brave:             { name: "Brave Browser",  url: "https://brave.com",                        androidPackage: "com.brave.browser",                       icon: "🦁", color: "#ff1b2d", category: "System" },
+  opera:             { name: "Opera Browser",  url: "https://opera.com",                        androidPackage: "com.opera.browser",                       icon: "⭕", color: "#ff1b2d", category: "System" },
+  edge:              { name: "Edge Browser",   url: "https://microsoft.com/edge",                androidPackage: "com.microsoft.emmx",                      icon: "🌊", color: "#0078d4", category: "System" },
+  firefox:           { name: "Firefox Browser",url: "https://firefox.com",                      androidPackage: "org.mozilla.firefox",                     icon: "🦊", color: "#ff9400", category: "System" },
+  medium:            { name: "Medium",         url: "https://medium.com",                       androidPackage: "com.medium.reader",                       icon: "Ⓜ️", color: "#000000", category: "News" },
+  substack:          { name: "Substack",       url: "https://substack.com",                     androidPackage: "com.substack.substack",                   icon: "🟧", color: "#ff6719", category: "News" },
 
   // ── Shopping ─────────────────────────────────────────────
   amazon:            { name: "Amazon",         url: "https://amazon.in",                        androidPackage: "in.amazon.mShop.android.shopping",        icon: "🛒", color: "#ff9900", category: "Shopping" },
   flipkart:          { name: "Flipkart",       url: "https://flipkart.com",                     androidPackage: "com.flipkart.android",                    icon: "🛍️", color: "#2874f0", category: "Shopping" },
-  ebay:              { name: "eBay",           url: "https://ebay.com",                         androidPackage: "com.ebay.mobile",                         icon: "🏷️", color: "#e53238", category: "Shopping" },
+  ebay:              { name: "eBay",           url: "https://ebay.com",                         androidPackage: "com.ebay.mobile",                         icon: "🏷️", color: "#e53935", category: "Shopping" },
   meesho:            { name: "Meesho",         url: "https://meesho.com",                       androidPackage: "com.meesho.supply",                       icon: "🛒", color: "#9b2fae", category: "Shopping" },
   ajio:              { name: "AJIO",           url: "https://ajio.com",                         androidPackage: "com.ril.ajio",                            icon: "👗", color: "#cc0000", category: "Shopping" },
   myntra:            { name: "Myntra",         url: "https://myntra.com",                       androidPackage: "com.myntra.android",                      icon: "👠", color: "#ff3f6c", category: "Shopping" },
@@ -195,14 +219,26 @@ export function resolveApp(input: string): ResolvedApp | null {
 
   if (APP_MAP[key]) return APP_MAP[key];
 
+  // Fuzzy match
   for (const [mapKey, app] of Object.entries(APP_MAP)) {
-    if (key.includes(mapKey) || mapKey.includes(key)) return app;
+    if (key.length > 2 && (key.includes(mapKey) || mapKey.includes(key))) return app;
   }
 
+  // Domain detection
   if (key.includes(".") && !key.includes(" ")) {
     const url = key.startsWith("http") ? key : `https://${key}`;
     const domain = key.replace(/^https?:\/\//, "").replace(/\/.*/, "").replace("www.", "");
     return { name: domain, url, icon: "🌐", color: "#00fff7" };
+  }
+
+  // Smart search fallback if it looks like a request for an unknown app
+  if (key.length > 0 && !key.includes(" ")) {
+    return {
+      name: input,
+      url: `https://www.google.com/search?q=open+${encodeURIComponent(input)}`,
+      icon: "🔍",
+      color: "#4285f4"
+    };
   }
 
   return null;
@@ -265,7 +301,7 @@ export function getAllApps(): ResolvedApp[] {
 export const APP_CATEGORIES = [
   "All", "Google", "Social", "Messaging", "Entertainment",
   "Shopping", "Finance", "Food", "Travel", "Productivity",
-  "System", "Health", "Games", "News",
+  "AI", "System", "Health", "Games", "News",
 ] as const;
 
 export type AppCategory = typeof APP_CATEGORIES[number];

@@ -9,12 +9,13 @@ export function useChatStream(conversationId: number) {
   const [isStreaming, setIsStreaming] = useState(false);
   const [pendingUserMessage, setPendingUserMessage] = useState<string | null>(null);
 
-  const sendMessage = async (content: string, mode: string) => {
+  const sendMessage = async (content: string, mode: string): Promise<string | null> => {
     setPendingUserMessage(content);
     setIsStreaming(true);
     setStreamingMessage("");
     setStreamingSources([]);
 
+    let fullResponse = "";
     try {
       const url = buildUrl(api.messages.create.path, { id: conversationId });
       const payload = api.messages.create.input.parse({ content, mode });
@@ -29,7 +30,7 @@ export function useChatStream(conversationId: number) {
       if (!res.ok) throw new Error("Failed to send message");
 
       const reader = res.body?.getReader();
-      if (!reader) return;
+      if (!reader) return null;
 
       const decoder = new TextDecoder();
       let buffer = "";
@@ -48,6 +49,7 @@ export function useChatStream(conversationId: number) {
               const data = JSON.parse(line.slice(6));
               if (data.content) {
                 setStreamingMessage((prev) => prev + data.content);
+                fullResponse += data.content;
               }
               if (data.sources && Array.isArray(data.sources)) {
                 setStreamingSources(data.sources);
@@ -58,8 +60,10 @@ export function useChatStream(conversationId: number) {
           }
         }
       }
+      return fullResponse;
     } catch (err) {
       console.error("[SSE Error]", err);
+      return null;
     } finally {
       setIsStreaming(false);
       setStreamingMessage("");

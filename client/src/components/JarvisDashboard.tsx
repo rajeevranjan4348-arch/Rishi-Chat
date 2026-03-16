@@ -4,9 +4,59 @@ import {
   Mic, Brain, Layers, Wrench, Search, Bell, FolderOpen, Globe, Puzzle,
   Heart, Cpu, Code2, Eye, BookOpen, Activity, Languages, Cloud, Zap,
   Monitor, Bot, LayoutDashboard, X, Plus, Trash2, Check, ChevronRight,
-  RefreshCw, Database, Sparkles, Clock, AlertCircle,
+  RefreshCw, Database, Sparkles, Clock, AlertCircle, Smartphone, ExternalLink,
 } from "lucide-react";
 import { type Memory, type Reminder, type Knowledge } from "@shared/schema";
+import { resolveApp, getLaunchUrl } from "@/lib/urlResolver";
+
+function RecentAppsSection({ accent }: { accent: string }) {
+  const [recent, setRecent] = useState<string[]>([]);
+
+  useEffect(() => {
+    const load = () => {
+      const data = JSON.parse(localStorage.getItem("jarvis_recent_apps") || "[]");
+      setRecent(data);
+    };
+    load();
+    window.addEventListener("storage", load);
+    // Custom event for same-window updates
+    window.addEventListener("jarvis_recent_apps_update", load);
+    return () => {
+      window.removeEventListener("storage", load);
+      window.removeEventListener("jarvis_recent_apps_update", load);
+    };
+  }, []);
+
+  if (recent.length === 0) return null;
+
+  return (
+    <div className="rounded-xl p-3 mb-3" style={{
+      background: "rgba(0,255,247,0.04)",
+      backdropFilter: "blur(20px)",
+      border: "1px solid rgba(0,255,247,0.15)",
+      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08)",
+    }}>
+      <div className="text-[8px] tracking-widest mb-2" style={{ color: `${accent}66` }}>RECENT APPS</div>
+      <div className="grid grid-cols-2 gap-2">
+        {recent.map((name, i) => {
+          const app = resolveApp(name);
+          if (!app) return null;
+          return (
+            <a key={i} href={getLaunchUrl(app)} target="_blank" rel="noopener noreferrer"
+              className="flex items-center gap-2 p-1.5 rounded-lg transition-all hover:scale-105"
+              style={{ background: `${app.color}15`, border: `1px solid ${app.color}35`, color: app.color === "#000000" ? "#fff" : app.color }}>
+              <span className="text-sm">{app.icon}</span>
+              <div className="flex-1 min-w-0">
+                <div className="text-[9px] font-bold truncate">{app.name}</div>
+              </div>
+              <ExternalLink size={8} className="opacity-40" />
+            </a>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 interface Props {
   accent: string;
@@ -509,6 +559,7 @@ export function JarvisDashboard({ accent, isOpen, onClose, lastAiMessage = "", d
               {/* ── INSIGHTS TAB ───────────────────────────── */}
               {tab === "insights" && (
                 <>
+                  <RecentAppsSection accent={accent} />
                   {/* Emotion Detection */}
                   {detectedEmotion && (
                     <GlassCard>

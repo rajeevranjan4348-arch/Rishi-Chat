@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Search, Smartphone } from "lucide-react";
+import { X, Search, Smartphone, Clock } from "lucide-react";
 import { getAllApps, getLaunchUrl, APP_CATEGORIES, type AppCategory, type ResolvedApp } from "@/lib/urlResolver";
 
 interface Props {
@@ -13,7 +13,7 @@ const CATEGORY_ICONS: Record<string, string> = {
   All: "🌐", Google: "🔵", Social: "📱", Messaging: "💬",
   Entertainment: "🎬", Shopping: "🛒", Finance: "💰", Food: "🍕",
   Travel: "✈️", Productivity: "💼", System: "⚙️", Health: "💪",
-  Games: "🎮", News: "📰",
+  Games: "🎮", News: "📰", AI: "🤖",
 };
 
 function AppTile({ app, accent }: { app: ResolvedApp; accent: string }) {
@@ -65,6 +65,17 @@ export function AppsGrid({ isOpen, onClose, accent }: Props) {
   const [search, setSearch] = useState("");
 
   const allApps = useMemo(() => getAllApps(), []);
+
+  const recentApps = useMemo(() => {
+    try {
+      const names = JSON.parse(localStorage.getItem("jarvis_recent_apps") || "[]");
+      return names
+        .map((name: string) => allApps.find(a => a.name === name))
+        .filter(Boolean) as ResolvedApp[];
+    } catch {
+      return [];
+    }
+  }, [allApps, isOpen]);
 
   const filtered = useMemo(() => {
     let apps = allApps;
@@ -200,6 +211,26 @@ export function AppsGrid({ isOpen, onClose, accent }: Props) {
               className="flex-1 overflow-y-auto px-3 pb-6"
               style={{ scrollbarWidth: "none" }}
             >
+              {search.trim() === "" && activeCategory === "All" && recentApps.length > 0 && (
+                <div className="mb-6">
+                  <div className="flex items-center gap-1.5 mb-3 px-1 text-white/35">
+                    <Clock size={10} />
+                    <span className="text-[8px] font-bold tracking-[0.2em] uppercase">Recently Opened</span>
+                  </div>
+                  <div
+                    className="grid gap-2"
+                    style={{ gridTemplateColumns: "repeat(4, 1fr)" }}
+                  >
+                    {recentApps.map((app) => (
+                      <AppTile key={`recent-${app.name}`} app={app} accent={accent} />
+                    ))}
+                  </div>
+                  <div className="mt-6 border-t border-white/5 pt-4 flex items-center gap-1.5 px-1 text-white/35 mb-3">
+                    <span className="text-[8px] font-bold tracking-[0.2em] uppercase">All Applications</span>
+                  </div>
+                </div>
+              )}
+
               {filtered.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-32 gap-2">
                   <span style={{ fontSize: 28 }}>🔍</span>
