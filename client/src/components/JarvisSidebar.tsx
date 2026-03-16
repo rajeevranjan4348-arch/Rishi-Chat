@@ -4,13 +4,13 @@ import {
   Cpu, Code2, Droplets, MessageSquare, Zap, Mic, MapPin,
   FileText, Volume2, ScrollText, Settings, X, Plus, Trash2,
   ChevronDown, ChevronUp, PenSquare, Brain, Terminal,
-  Globe, ListTodo, Bot
+  Globe, ListTodo, Bot, Fingerprint
 } from "lucide-react";
 import { useConversations, useCreateConversation, useDeleteConversation } from "@/hooks/use-conversations";
 
 export type JarvisView =
   | "hud" | "code" | "liquid" | "pro" | "fast"
-  | "voice" | "search" | "transcription" | "tts" | "logs" | "settings";
+  | "voice" | "search" | "transcription" | "tts" | "logs" | "settings" | "openclaw";
 
 interface JarvisSidebarProps {
   isOpen: boolean;
@@ -27,6 +27,7 @@ interface NavItem { id: JarvisView; label: string; icon: React.ElementType; badg
 
 const NAV_ITEMS: NavItem[] = [
   { id: "hud",           label: "J.A.R.V.I.S HUD",    icon: Cpu,          color: "#00fff7", desc: "Full HUD + voice" },
+  { id: "openclaw",      label: "OpenClaw Mode",       icon: Fingerprint,  badge: "AI",  color: "#ff4ecd", desc: "Advanced AI control center" },
   { id: "liquid",        label: "Liquid Chat",         icon: Droplets,     badge: "AI",  color: "#38bdf8", desc: "Rich markdown chat" },
   { id: "pro",           label: "Pro Chat",            icon: MessageSquare,badge: "GPT", color: "#a855f7", desc: "Advanced AI chat" },
   { id: "fast",          label: "Fast Chat",           icon: Zap,          color: "#00ff88", desc: "Quick responses" },

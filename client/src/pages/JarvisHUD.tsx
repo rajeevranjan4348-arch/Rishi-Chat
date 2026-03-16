@@ -581,6 +581,28 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
     const hasContent = text.trim() || media;
     if (!hasContent || sendingRef.current) return;
 
+    // ── OpenClaw voice command interception ───────────────────
+    const lower = text.trim().toLowerCase();
+    const openClawTriggers = [
+      "open claw",
+      "rishi activate system",
+      "rishi start ai mode",
+      "rishi open control center",
+    ];
+    if (!media && openClawTriggers.some(trigger => lower.includes(trigger))) {
+      const reply = "OpenClaw mode activated. Rishi AI system online. Awaiting commands.";
+      setMessages(prev => [
+        ...prev,
+        { role: "user", text: text.trim() },
+        { role: "ai", text: reply },
+      ]);
+      setInput("");
+      speak(reply);
+      setTimeout(() => window.dispatchEvent(new CustomEvent("openclaw-activate")), 800);
+      sendingRef.current = false;
+      return;
+    }
+
     // ── Client-side "open X" instant interception ─────────────
     const openMatch = text.trim().match(/^(?:open|launch|go to|visit|start)\s+(.+)$/i);
     if (openMatch && !media) {

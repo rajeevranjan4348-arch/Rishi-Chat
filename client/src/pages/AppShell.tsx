@@ -3,11 +3,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Menu, Cpu, Code2, Zap, Search, FileText, Volume2,
   ScrollText, Mic, MapPin, Activity, Plus, PenSquare,
-  Brain, Eye, Terminal, Globe, ListTodo, Image, Bot
+  Brain, Eye, Terminal, Globe, ListTodo, Image, Bot, Fingerprint
 } from "lucide-react";
 import { JarvisSidebar, type JarvisView } from "@/components/JarvisSidebar";
 import JarvisHUD from "./JarvisHUD";
 import Settings from "./Settings";
+import OpenClawDashboard from "./OpenClawDashboard";
 import { ChatArea } from "@/components/ChatArea";
 import { useCreateConversation, useConversations } from "@/hooks/use-conversations";
 
@@ -253,11 +254,12 @@ const VIEW_LABELS: Record<JarvisView, string> = {
   pro: "Pro Chat", fast: "Fast Chat", voice: "Voice (Live API)",
   search: "Search & Maps", transcription: "Transcription",
   tts: "Text to Speech", logs: "System Logs", settings: "Settings",
+  openclaw: "OpenClaw Mode",
 };
 
 const VIEW_COLORS: Partial<Record<JarvisView, string>> = {
   liquid: "#38bdf8", pro: "#a855f7", fast: "#00ff88", code: "#f59e0b",
-  voice: "#ff6b6b", search: "#fb923c", hud: "#00fff7",
+  voice: "#ff6b6b", search: "#fb923c", hud: "#00fff7", openclaw: "#ff4ecd",
 };
 
 export default function AppShell() {
@@ -269,6 +271,12 @@ export default function AppShell() {
   const createMutation = useCreateConversation();
 
   useEffect(() => { (window as any).__jarvisAccent = accent; }, [accent]);
+
+  useEffect(() => {
+    const handler = () => setActiveView("openclaw");
+    window.addEventListener("openclaw-activate", handler);
+    return () => window.removeEventListener("openclaw-activate", handler);
+  }, []);
 
   useEffect(() => {
     if (!activeChatId && conversations && conversations.length > 0) {
@@ -442,6 +450,7 @@ export default function AppShell() {
             {activeView === "tts" && <TTSView accent={accent} onNewChat={handleNewChat} />}
             {activeView === "logs" && <LogsView accent={accent} onNewChat={handleNewChat} />}
             {activeView === "settings" && <Settings accent={accent} onAccentChange={setAccent} />}
+            {activeView === "openclaw" && <OpenClawDashboard />}
           </motion.div>
         </AnimatePresence>
       </div>
