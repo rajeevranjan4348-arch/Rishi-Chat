@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, Mic, Volume2, VolumeX, Globe, Search, Paperclip, Image, X, Square, LayoutDashboard, Sparkles } from "lucide-react";
+import { Send, Mic, Volume2, VolumeX, Globe, Search, Paperclip, Image, X, Square, LayoutDashboard, Sparkles, LayoutGrid } from "lucide-react";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { WaveformVisualizer } from "@/components/WaveformVisualizer";
 import { JarvisDashboard } from "@/components/JarvisDashboard";
+import { AppsGrid } from "@/components/AppsGrid";
 import { detectEmotion } from "@/lib/emotions";
 import { detectLanguage, type LangResult } from "@/lib/detectLanguage";
 
@@ -481,6 +482,7 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
   const [clock, setClock] = useState(new Date());
   const [mediaPreview, setMediaPreview] = useState<{ url: string; name: string; type: "image" | "file" } | null>(null);
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [appsOpen, setAppsOpen] = useState(false);
   const [lastAiMessage, setLastAiMessage] = useState("");
   const [detectedEmotion, setDetectedEmotion] = useState<ReturnType<typeof detectEmotion> | undefined>(undefined);
   const [detectedLanguage, setDetectedLanguage] = useState<LangResult | undefined>(undefined);
@@ -773,11 +775,19 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
             </button>
           ))}
         </div>
-        <motion.button onClick={() => setDashboardOpen(true)} whileTap={{ scale: 0.92 }}
-          className="ml-auto flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-bold tracking-wide transition-all"
-          style={{ background: `${hud}15`, border: `1px solid ${hud}35`, color: hud, boxShadow: `0 0 10px ${hud}20` }}>
-          <LayoutDashboard size={10} /> HUD
-        </motion.button>
+        <div className="ml-auto flex items-center gap-1.5">
+          <motion.button onClick={() => setAppsOpen(true)} whileTap={{ scale: 0.92 }}
+            data-testid="button-open-apps"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-bold tracking-wide transition-all"
+            style={{ background: `${hud}15`, border: `1px solid ${hud}35`, color: hud, boxShadow: `0 0 10px ${hud}20` }}>
+            <LayoutGrid size={10} /> APPS
+          </motion.button>
+          <motion.button onClick={() => setDashboardOpen(true)} whileTap={{ scale: 0.92 }}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-bold tracking-wide transition-all"
+            style={{ background: `${hud}15`, border: `1px solid ${hud}35`, color: hud, boxShadow: `0 0 10px ${hud}20` }}>
+            <LayoutDashboard size={10} /> HUD
+          </motion.button>
+        </div>
       </motion.div>
 
       {/* ── Glowing orb ── */}
@@ -1035,6 +1045,13 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
         detectedLanguage={detectedLanguage}
         detectedEmotion={detectedEmotion}
         conversationContext={conversationContext}
+      />
+
+      {/* ── Apps Grid panel ── */}
+      <AppsGrid
+        accent={hud}
+        isOpen={appsOpen}
+        onClose={() => setAppsOpen(false)}
       />
     </div>
   );
