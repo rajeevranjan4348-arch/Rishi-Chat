@@ -8,6 +8,7 @@ import { AppsGrid } from "@/components/AppsGrid";
 import { detectEmotion } from "@/lib/emotions";
 import { detectLanguage, type LangResult } from "@/lib/detectLanguage";
 import { resolveApp, getLaunchUrl } from "@/lib/urlResolver";
+import { executeCommand } from "@/lib/commandEngine";
 
 /* ─── Constants ─────────────────────────────────────────── */
 const AI_NAME = "Rishi";
@@ -603,29 +604,19 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
       return;
     }
 
-    // ── AppLauncher: "Rishi open X" / "open X" / "launch X" ──
-    // Mirrors Android processVoiceCommand → AppLauncher.openApp()
-    // Supports: "open youtube", "Rishi open WhatsApp", "jarvis launch chrome"
-    const openMatch = text.trim().match(
-      /^(?:(?:rishi|jarvis|hey|ok|please)\s+)?(?:open|launch|go to|visit|start|show)\s+(.+)$/i
-    );
-    if (openMatch && !media) {
-      const appName = openMatch[1].trim().toLowerCase();
-      const resolved = resolveApp(appName);
-      if (resolved) {
-        const launchUrl = getLaunchUrl(resolved);
-        const isAndroid = /Android/i.test(navigator.userAgent);
-        window.open(launchUrl, "_blank", "noopener,noreferrer");
-        const reply = isAndroid && resolved.androidPackage
-          ? `Launching ${resolved.name} ${resolved.icon} on your device, sir.\n\nPackage: \`${resolved.androidPackage}\``
-          : `Opening ${resolved.name} ${resolved.icon} for you, sir.`;
+    // ── RishiCommandEngine: WiFi · Bluetooth · Flashlight · Music · Search · App ──
+    // Mirrors Android RishiCommandEngine.execute() — handles all device/system commands
+    if (!media) {
+      const engineResult = await executeCommand(text.trim());
+      if (engineResult) {
         setMessages(prev => [
           ...prev,
           { role: "user", text: text.trim() },
-          { role: "ai", text: reply },
+          { role: "ai", text: engineResult.message },
         ]);
         setInput("");
-        speak(`Opening ${resolved.name} for you, sir.`);
+        speak(engineResult.speak);
+        sendingRef.current = false;
         return;
       }
     }
