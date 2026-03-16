@@ -77,149 +77,298 @@ interface Msg {
   mediaName?: string;
 }
 
-/* ─── Startup boot animation ─────────────────────────────── */
-const BOOT_LINES = [
-  `INITIALIZING ${AI_NAME.toUpperCase()} CORE...`,
-  "LOADING NEURAL NETWORKS...",
-  "CONNECTING TO AI BACKBONE...",
-  "CALIBRATING VOICE SYSTEMS...",
-  "ACTIVATING SENSORS...",
-  "ALL SYSTEMS NOMINAL",
+/* ─── SplashActivity boot checks (mirrors Android pattern) ── */
+type CheckStatus = "pending" | "running" | "ok" | "warn" | "fail";
+
+interface BootCheck {
+  id: string;
+  label: string;
+  detail: string;
+  status: CheckStatus;
+  result?: string;
+}
+
+const INITIAL_CHECKS: BootCheck[] = [
+  { id: "splash",   label: "SPLASH ACTIVITY",    detail: "Launching application resources",    status: "pending" },
+  { id: "internet", label: "CHECK INTERNET",      detail: "Verifying network connectivity",     status: "pending" },
+  { id: "userdata", label: "LOAD USER DATA",      detail: "Fetching conversations and memories", status: "pending" },
+  { id: "services", label: "INITIALIZE SERVICES", detail: "Starting AI core and voice engine",   status: "pending" },
+  { id: "voice",    label: "CALIBRATE VOICE",     detail: "Checking microphone permissions",     status: "pending" },
+  { id: "main",     label: "OPEN MAIN ACTIVITY",  detail: "Launching JARVIS HUD interface",      status: "pending" },
 ];
 
-function BootScreen({ onDone, accent }: { onDone: () => void; accent: string }) {
-  const [lineIdx, setLineIdx] = useState(0);
-  const [progress, setProgress] = useState(0);
+async function runBootChecks(
+  onUpdate: (checks: BootCheck[]) => void,
+  onProgress: (p: number) => void,
+): Promise<void> {
+  const checks = INITIAL_CHECKS.map(c => ({ ...c }));
 
+  const setCheck = (id: string, patch: Partial<BootCheck>) => {
+    const idx = checks.findIndex(c => c.id === id);
+    if (idx !== -1) Object.assign(checks[idx], patch);
+    onUpdate([...checks]);
+  };
+
+  const step = (pct: number) => onProgress(pct);
+
+  /* 1 — Splash (instant, just show the screen is alive) */
+  setCheck("splash", { status: "running" });
+  await new Promise(r => setTimeout(r, 500));
+  setCheck("splash", { status: "ok", result: "RESOURCES LOADED" });
+  step(16);
+
+  /* 2 — Internet */
+  setCheck("internet", { status: "running" });
+  await new Promise(r => setTimeout(r, 300));
+  let online = navigator.onLine;
+  if (online) {
+    try {
+      await fetch("https://dns.google/resolve?name=google.com&type=A", { signal: AbortSignal.timeout(3000) });
+      online = true;
+    } catch { online = navigator.onLine; }
+  }
+  setCheck("internet", { status: online ? "ok" : "warn", result: online ? "CONNECTED" : "OFFLINE MODE" });
+  step(33);
+
+  /* 3 — Load user data */
+  setCheck("userdata", { status: "running" });
+  await new Promise(r => setTimeout(r, 200));
+  let convCount = 0;
+  let memCount = 0;
+  try {
+    const [convRes, memRes] = await Promise.all([
+      fetch("/api/conversations").catch(() => null),
+      fetch("/api/memories").catch(() => null),
+    ]);
+    if (convRes?.ok) { const d = await convRes.json(); convCount = Array.isArray(d) ? d.length : 0; }
+    if (memRes?.ok)  { const d = await memRes.json();  memCount = Array.isArray(d) ? d.length : 0; }
+    setCheck("userdata", { status: "ok", result: `${convCount} CHATS · ${memCount} MEMORIES` });
+  } catch {
+    setCheck("userdata", { status: "warn", result: "USING LOCAL CACHE" });
+  }
+  step(50);
+
+  /* 4 — Initialize services (system status endpoint) */
+  setCheck("services", { status: "running" });
+  await new Promise(r => setTimeout(r, 250));
+  try {
+    const res = await fetch("/api/system-status");
+    const d = await res.json();
+    const activeFeatures = d.features ? Object.values(d.features).filter(Boolean).length : 0;
+    setCheck("services", { status: "ok", result: `${activeFeatures}/25 FEATURES ONLINE` });
+  } catch {
+    setCheck("services", { status: "warn", result: "CORE SERVICES ACTIVE" });
+  }
+  step(67);
+
+  /* 5 — Voice calibration */
+  setCheck("voice", { status: "running" });
+  await new Promise(r => setTimeout(r, 300));
+  const hasMic = !!(navigator.mediaDevices?.getUserMedia);
+  const hasSR  = !!(window as any).SpeechRecognition || !!(window as any).webkitSpeechRecognition;
+  const hasTTS = !!window.speechSynthesis;
+  setCheck("voice", {
+    status: hasMic ? "ok" : "warn",
+    result: [hasMic && "MIC", hasSR && "SR", hasTTS && "TTS"].filter(Boolean).join(" · ") || "LIMITED",
+  });
+  step(84);
+
+  /* 6 — Open MainActivity */
+  setCheck("main", { status: "running" });
+  await new Promise(r => setTimeout(r, 400));
+  setCheck("main", { status: "ok", result: "JARVIS HUD READY" });
+  step(100);
+
+  await new Promise(r => setTimeout(r, 700));
+}
+
+function StatusDot({ status }: { status: CheckStatus }) {
+  const colors: Record<CheckStatus, string> = {
+    pending: "#ffffff18", running: "#00fff7", ok: "#00ff88", warn: "#f59e0b", fail: "#ef4444",
+  };
+  const c = colors[status];
+  return (
+    <motion.div className="w-2 h-2 rounded-full flex-shrink-0"
+      style={{ background: c, boxShadow: status !== "pending" ? `0 0 6px ${c}` : "none" }}
+      animate={status === "running" ? { opacity: [0.3, 1, 0.3], scale: [0.8, 1.2, 0.8] } : {}}
+      transition={{ duration: 0.7, repeat: Infinity }}
+    />
+  );
+}
+
+function BootScreen({ onDone, accent }: { onDone: () => void; accent: string }) {
+  const [checks, setChecks] = useState<BootCheck[]>(INITIAL_CHECKS);
+  const [progress, setProgress] = useState(0);
+  const [phase, setPhase] = useState<"splash" | "checks" | "done">("splash");
+  const ran = useRef(false);
+
+  /* Show the splash logo for 1 second, then run checks */
   useEffect(() => {
-    const interval = setInterval(() => {
-      setLineIdx(i => {
-        const next = i + 1;
-        if (next >= BOOT_LINES.length) { clearInterval(interval); setTimeout(onDone, 800); }
-        return Math.min(next, BOOT_LINES.length - 1);
+    if (ran.current) return;
+    ran.current = true;
+    const t = setTimeout(() => {
+      setPhase("checks");
+      runBootChecks(setChecks, setProgress).then(() => {
+        setPhase("done");
+        setTimeout(onDone, 600);
       });
-      setProgress(p => Math.min(p + 100 / BOOT_LINES.length, 100));
-    }, 340);
-    return () => clearInterval(interval);
+    }, 1000);
+    return () => clearTimeout(t);
   }, [onDone]);
+
+  const statusLabel: Record<CheckStatus, string> = {
+    pending: "", running: "CHECKING...", ok: "OK", warn: "WARN", fail: "FAIL",
+  };
+  const statusColor: Record<CheckStatus, string> = {
+    pending: "transparent", running: accent, ok: "#00ff88", warn: "#f59e0b", fail: "#ef4444",
+  };
 
   return (
     <motion.div
-      className="absolute inset-0 z-50 flex flex-col items-center justify-center"
-      style={{ background: "radial-gradient(ellipse at 50% 40%, #001a1a 0%, #000d0d 55%, #000508 100%)", fontFamily: "'Orbitron', monospace" }}
-      exit={{ opacity: 0, scale: 1.04 }}
-      transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+      className="absolute inset-0 z-50 flex flex-col items-center justify-center overflow-hidden"
+      style={{ background: "radial-gradient(ellipse at 50% 38%, #001a1a 0%, #000d0d 55%, #000508 100%)", fontFamily: "'Orbitron', monospace" }}
+      exit={{ opacity: 0, scale: 1.05 }}
+      transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
     >
-      {/* Ambient background glow */}
+      {/* Ambient bloom */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <motion.div
-          className="absolute rounded-full"
-          style={{ width: 500, height: 500, top: "50%", left: "50%", transform: "translate(-50%, -60%)", background: `radial-gradient(circle, ${accent}12 0%, transparent 70%)`, filter: "blur(40px)" }}
-          animate={{ scale: [1, 1.15, 1], opacity: [0.6, 1, 0.6] }}
-          transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+        <motion.div className="absolute rounded-full"
+          style={{ width: 520, height: 520, top: "50%", left: "50%", transform: "translate(-50%, -58%)", background: `radial-gradient(circle, ${accent}10 0%, transparent 68%)`, filter: "blur(50px)" }}
+          animate={{ scale: [1, 1.18, 1], opacity: [0.5, 1, 0.5] }}
+          transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }}
         />
+        {/* Hex grid overlay */}
+        <div className="absolute inset-0 opacity-[0.03]"
+          style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='52' viewBox='0 0 60 52'%3E%3Cpolygon points='30,2 58,17 58,47 30,62 2,47 2,17' fill='none' stroke='%2300fff7' stroke-width='1'/%3E%3C/svg%3E")`, backgroundSize: "60px 52px" }} />
       </div>
 
-      {/* Liquid glass orb */}
-      <div className="relative flex items-center justify-center mb-8" style={{ width: 200, height: 200 }}>
-        {/* Outer rotating rings */}
+      {/* ── LOGO ORB ── */}
+      <div className="relative flex items-center justify-center mb-2" style={{ width: 200, height: 200 }}>
         {[1, 2, 3].map(i => (
           <motion.div key={i} className="absolute rounded-full"
-            style={{
-              width: 56 + i * 44, height: 56 + i * 44,
-              border: `1px solid ${accent}${i === 1 ? "50" : i === 2 ? "28" : "14"}`,
-              boxShadow: i === 1 ? `0 0 12px ${accent}18` : "none",
-            }}
+            style={{ width: 56 + i * 44, height: 56 + i * 44, border: `1px solid ${accent}${i === 1 ? "44" : i === 2 ? "22" : "10"}` }}
             animate={{ rotate: i % 2 === 0 ? 360 : -360 }}
-            transition={{ duration: 5 + i * 2, repeat: Infinity, ease: "linear" }}
+            transition={{ duration: 6 + i * 2.5, repeat: Infinity, ease: "linear" }}
           />
         ))}
-
-        {/* Liquid glass orb body */}
-        <motion.div
-          className="relative rounded-full flex items-center justify-center overflow-hidden"
-          style={{
-            width: 110, height: 110,
-            background: `radial-gradient(circle at 33% 28%, rgba(255,255,255,0.35) 0%, ${accent}cc 22%, ${accent}88 50%, #003040 75%, #000a10 100%)`,
-            boxShadow: `0 0 40px ${accent}88, 0 0 80px ${accent}40, inset 0 2px 0 rgba(255,255,255,0.5), inset 0 -1px 0 rgba(0,0,0,0.3)`,
-          }}
-          animate={{
-            boxShadow: [
-              `0 0 40px ${accent}88, 0 0 80px ${accent}40, inset 0 2px 0 rgba(255,255,255,0.5)`,
-              `0 0 60px ${accent}bb, 0 0 120px ${accent}55, inset 0 2px 0 rgba(255,255,255,0.6)`,
-              `0 0 40px ${accent}88, 0 0 80px ${accent}40, inset 0 2px 0 rgba(255,255,255,0.5)`,
-            ],
-            scale: [1, 1.04, 1],
-          }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+        <motion.div className="relative rounded-full flex items-center justify-center overflow-hidden"
+          style={{ width: 110, height: 110, background: `radial-gradient(circle at 33% 28%, rgba(255,255,255,0.35) 0%, ${accent}cc 22%, ${accent}88 50%, #003040 75%, #000a10 100%)`, boxShadow: `0 0 40px ${accent}88, 0 0 80px ${accent}40, inset 0 2px 0 rgba(255,255,255,0.5)` }}
+          animate={{ boxShadow: [`0 0 40px ${accent}88, 0 0 80px ${accent}40, inset 0 2px 0 rgba(255,255,255,0.5)`, `0 0 65px ${accent}bb, 0 0 120px ${accent}55, inset 0 2px 0 rgba(255,255,255,0.65)`, `0 0 40px ${accent}88, 0 0 80px ${accent}40, inset 0 2px 0 rgba(255,255,255,0.5)`], scale: [1, 1.04, 1] }}
+          transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
         >
-          {/* Glass specular highlight */}
           <div className="absolute rounded-full" style={{ width: 44, height: 28, top: 10, left: 14, background: "radial-gradient(ellipse, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0) 100%)", filter: "blur(4px)" }} />
-          {/* Scanning line */}
-          <motion.div className="absolute w-full" style={{ height: 1.5, background: `linear-gradient(90deg, transparent 0%, ${accent} 50%, transparent 100%)`, opacity: 0.7 }}
-            animate={{ top: ["8%", "92%", "8%"] }}
-            transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-          />
-          <span className="relative z-10 font-black tracking-widest" style={{ color: "rgba(0,0,0,0.75)", fontSize: 10, fontFamily: "'Orbitron', monospace" }}>
-            {AI_NAME.slice(0, 1)}
-          </span>
+          <motion.div className="absolute w-full" style={{ height: 1.5, background: `linear-gradient(90deg, transparent, ${accent}, transparent)`, opacity: 0.7 }}
+            animate={{ top: ["8%", "92%", "8%"] }} transition={{ duration: 1.8, repeat: Infinity }} />
+          <span className="relative z-10 font-black tracking-widest" style={{ color: "rgba(0,0,0,0.75)", fontSize: 11 }}>{AI_NAME.slice(0, 1)}</span>
         </motion.div>
       </div>
 
-      {/* Liquid glass panel for boot lines */}
-      <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.96 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ delay: 0.2, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        className="w-76 mb-5 px-5 py-4 rounded-2xl space-y-1.5"
-        style={{
-          width: 300,
-          background: "rgba(0,255,247,0.04)",
-          backdropFilter: "blur(24px) saturate(180%)",
-          WebkitBackdropFilter: "blur(24px) saturate(180%)",
-          border: `1px solid ${accent}30`,
-          boxShadow: `0 0 24px ${accent}14, inset 0 1px 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(0,0,0,0.15)`,
-        }}
-      >
-        {BOOT_LINES.slice(0, lineIdx + 1).map((line, i) => (
-          <motion.div key={i} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="flex items-center gap-2 text-[10px]"
-            style={{ color: i === lineIdx ? accent : `${accent}55`, fontFamily: "'Orbitron', monospace" }}
-          >
-            <motion.span
-              style={{ color: i < lineIdx ? "#00ff88" : accent, fontSize: 9 }}
-              animate={i === lineIdx ? { opacity: [0.5, 1, 0.5] } : {}}
-              transition={{ repeat: Infinity, duration: 1 }}
-            >
-              {i < lineIdx ? "✓" : "►"}
-            </motion.span>
-            <span>{line}</span>
-            {i === lineIdx && (
-              <motion.span animate={{ opacity: [0, 1, 0] }} transition={{ repeat: Infinity, duration: 0.55 }} style={{ fontSize: 12 }}>▌</motion.span>
-            )}
-          </motion.div>
-        ))}
+      {/* App title */}
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.5 }}
+        className="text-center mb-6">
+        <div className="text-lg font-black tracking-[0.22em]" style={{ color: accent, textShadow: `0 0 20px ${accent}88` }}>{AI_NAME.toUpperCase()}</div>
+        <div className="text-[9px] tracking-[0.35em] mt-0.5" style={{ color: `${accent}55` }}>J.A.R.V.I.S NEURAL INTERFACE</div>
       </motion.div>
 
-      {/* Liquid glass progress bar */}
-      <div className="w-72">
-        <div className="relative h-1.5 rounded-full overflow-hidden"
-          style={{ background: `${accent}18`, boxShadow: `inset 0 1px 0 rgba(0,0,0,0.2)` }}>
-          <motion.div className="h-full rounded-full relative overflow-hidden"
-            style={{ background: `linear-gradient(90deg, ${accent}cc, ${accent}, rgba(255,255,255,0.9), ${accent})`, boxShadow: `0 0 10px ${accent}` }}
-            animate={{ width: `${progress}%` }} transition={{ duration: 0.35, ease: "easeOut" }}
+      {/* ── BOOT CHECKS PANEL (shows after 1 s splash delay) ── */}
+      <AnimatePresence>
+        {phase !== "splash" && (
+          <motion.div
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="mb-5 px-5 py-4 rounded-2xl"
+            style={{ width: 310, background: "rgba(0,255,247,0.04)", backdropFilter: "blur(28px) saturate(200%)", WebkitBackdropFilter: "blur(28px) saturate(200%)", border: `1px solid ${accent}28`, boxShadow: `0 0 28px ${accent}12, inset 0 1px 0 rgba(255,255,255,0.11), inset 0 -1px 0 rgba(0,0,0,0.15)` }}
           >
-            <motion.div className="absolute inset-0" style={{ background: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.5) 50%, transparent 100%)" }}
-              animate={{ x: ["-100%", "200%"] }} transition={{ duration: 1.2, repeat: Infinity, ease: "linear" }}
+            {/* Panel header */}
+            <div className="flex items-center justify-between mb-3 pb-2" style={{ borderBottom: `1px solid ${accent}15` }}>
+              <span className="text-[8px] tracking-[0.25em]" style={{ color: `${accent}66` }}>BOOT SEQUENCE</span>
+              <motion.span className="text-[8px] font-bold" style={{ color: accent }}
+                animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.2, repeat: Infinity }}>
+                {progress < 100 ? "INITIALIZING..." : "COMPLETE"}
+              </motion.span>
+            </div>
+
+            {/* Check rows */}
+            <div className="space-y-2.5">
+              {checks.map((check, i) => (
+                <motion.div key={check.id}
+                  initial={{ opacity: 0, x: -12 }}
+                  animate={{ opacity: check.status === "pending" ? 0.35 : 1, x: 0 }}
+                  transition={{ delay: i * 0.05, duration: 0.3 }}
+                  className="flex items-start gap-3"
+                >
+                  {/* Status dot */}
+                  <StatusDot status={check.status} />
+
+                  {/* Text */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[9px] font-bold tracking-wide truncate"
+                        style={{ color: check.status === "pending" ? `${accent}30` : check.status === "running" ? accent : "rgba(255,255,255,0.75)" }}>
+                        {check.label}
+                      </span>
+                      {check.status !== "pending" && (
+                        <motion.span initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }}
+                          className="text-[7px] font-bold tracking-widest flex-shrink-0"
+                          style={{ color: statusColor[check.status] }}>
+                          {check.result || statusLabel[check.status]}
+                        </motion.span>
+                      )}
+                    </div>
+                    {check.status === "running" && (
+                      <motion.div className="text-[7px] mt-0.5 truncate" style={{ color: `${accent}55` }}
+                        animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 0.9, repeat: Infinity }}>
+                        {check.detail}
+                      </motion.div>
+                    )}
+                  </div>
+
+                  {/* Right icon */}
+                  {check.status === "running" && (
+                    <motion.div className="w-3 h-3 rounded-full flex-shrink-0 mt-0.5"
+                      style={{ border: `1.5px solid ${accent}44`, borderTopColor: accent }}
+                      animate={{ rotate: 360 }} transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }}
+                    />
+                  )}
+                  {check.status === "ok"   && <span className="text-[9px] flex-shrink-0 mt-0.5" style={{ color: "#00ff88" }}>✓</span>}
+                  {check.status === "warn" && <span className="text-[9px] flex-shrink-0 mt-0.5" style={{ color: "#f59e0b" }}>⚠</span>}
+                  {check.status === "fail" && <span className="text-[9px] flex-shrink-0 mt-0.5" style={{ color: "#ef4444" }}>✕</span>}
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── PROGRESS BAR ── */}
+      <div style={{ width: 310 }}>
+        <div className="relative h-1.5 rounded-full overflow-hidden"
+          style={{ background: `${accent}15`, boxShadow: `inset 0 1px 0 rgba(0,0,0,0.25)` }}>
+          <motion.div className="h-full rounded-full relative overflow-hidden"
+            style={{ background: `linear-gradient(90deg, ${accent}bb, ${accent}, rgba(255,255,255,0.85), ${accent})`, boxShadow: `0 0 10px ${accent}` }}
+            animate={{ width: `${progress}%` }} transition={{ duration: 0.5, ease: "easeOut" }}
+          >
+            <motion.div className="absolute inset-0"
+              style={{ background: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.55) 50%, transparent 100%)" }}
+              animate={{ x: ["-100%", "200%"] }} transition={{ duration: 1.4, repeat: Infinity, ease: "linear" }}
             />
           </motion.div>
         </div>
         <div className="flex justify-between mt-1.5">
-          <span className="text-[9px]" style={{ color: `${accent}55` }}>BOOTING...</span>
-          <span className="text-[9px] font-bold" style={{ color: `${accent}88` }}>{Math.round(progress)}%</span>
+          <motion.span className="text-[8px] tracking-widest" style={{ color: `${accent}44` }}
+            animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 1.5, repeat: Infinity }}>
+            {progress < 100 ? "BOOTING..." : "LAUNCHING..."}
+          </motion.span>
+          <span className="text-[8px] font-bold tabular-nums" style={{ color: `${accent}77` }}>{Math.round(progress)}%</span>
         </div>
       </div>
+
+      {/* Version footer */}
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}
+        className="absolute bottom-5 text-[7px] tracking-[0.3em]" style={{ color: `${accent}25` }}>
+        {AI_NAME.toUpperCase()} v4.0 · ULTRA AI SYSTEM
+      </motion.div>
     </motion.div>
   );
 }
