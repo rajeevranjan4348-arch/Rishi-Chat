@@ -42,16 +42,22 @@ BEHAVIORAL RULES:
 - For ambiguous requests, pick the most helpful interpretation and proceed.
 - Always be honest about what you can and cannot do.`;
 
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
+function getOpenAI() {
+  return new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY || process.env.AI_INTEGRATIONS_OPENAI_API_KEY || "dummy-key",
+    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+  });
+}
 
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY || "",
-});
+function getAnthropic() {
+  return new Anthropic({
+    apiKey: process.env.ANTHROPIC_API_KEY || "",
+  });
+}
 
-const googleAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || "");
+function getGoogleAI() {
+  return new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || "");
+}
 
 // Web search via Perplexity
 async function webSearch(query: string) {
@@ -231,7 +237,7 @@ export async function registerRoutes(
             content: m.content,
           }));
 
-          const claudeStream = anthropic.messages.stream({
+          const claudeStream = getAnthropic().messages.stream({
             model: "claude-opus-4-5",
             max_tokens: 8192,
             system: systemMsg?.content || "You are a highly sophisticated AI assistant.",
@@ -248,7 +254,7 @@ export async function registerRoutes(
 
         } else if (aiModel === "gemini") {
           // Google Gemini
-          const geminiModel = googleAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+          const geminiModel = getGoogleAI().getGenerativeModel({ model: "gemini-2.0-flash" });
           const systemMsg = chatMessages.find((m: any) => m.role === "system");
           const history = chatMessages
             .filter((m: any) => m.role !== "system")
@@ -275,7 +281,7 @@ export async function registerRoutes(
 
         } else {
           // Default: OpenAI GPT
-          const stream = await openai.chat.completions.create({
+          const stream = await getOpenAI().chat.completions.create({
             model: "gpt-5.2",
             messages: chatMessages,
             stream: true,
@@ -330,7 +336,7 @@ export async function registerRoutes(
       // Convert buffer to file for OpenAI
       const audioFile = await toFile(data, "audio.webm", { type: "audio/webm" });
       
-      const transcript = await openai.audio.transcriptions.create({
+      const transcript = await getOpenAI().audio.transcriptions.create({
         file: audioFile,
         model: "gpt-4o-mini-transcribe",
       });
@@ -419,7 +425,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "No text provided" });
       }
 
-      const audioStream = await openai.audio.speech.create({
+      const audioStream = await getOpenAI().audio.speech.create({
         model: "tts-1",
         voice: voice as "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer",
         input: text,
