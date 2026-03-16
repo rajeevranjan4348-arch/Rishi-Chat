@@ -441,6 +441,140 @@ export async function registerRoutes(
     }
   });
 
+  // ── Memory API ───────────────────────────────────────────
+  app.get("/api/memories", async (_req, res) => {
+    const mems = await storage.getAllMemories();
+    res.json(mems);
+  });
+
+  app.post("/api/memories", async (req, res) => {
+    try {
+      const { key, value, category } = req.body;
+      if (!key || !value) return res.status(400).json({ error: "key and value required" });
+      const mem = await storage.upsertMemory({ key, value, category: category || "general" });
+      res.status(201).json(mem);
+    } catch (err) {
+      res.status(500).json({ error: "Failed to save memory" });
+    }
+  });
+
+  app.delete("/api/memories/:id", async (req, res) => {
+    await storage.deleteMemory(parseInt(req.params.id));
+    res.status(204).send();
+  });
+
+  // ── Reminders API ────────────────────────────────────────
+  app.get("/api/reminders", async (_req, res) => {
+    const rems = await storage.getAllReminders();
+    res.json(rems);
+  });
+
+  app.post("/api/reminders", async (req, res) => {
+    try {
+      const { task, dueAt, priority } = req.body;
+      if (!task) return res.status(400).json({ error: "task required" });
+      const rem = await storage.createReminder({ task, dueAt: dueAt || null, done: false, priority: priority || "medium" });
+      res.status(201).json(rem);
+    } catch (err) {
+      res.status(500).json({ error: "Failed to create reminder" });
+    }
+  });
+
+  app.patch("/api/reminders/:id", async (req, res) => {
+    try {
+      const { done } = req.body;
+      await storage.toggleReminder(parseInt(req.params.id), done);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: "Failed to update reminder" });
+    }
+  });
+
+  app.delete("/api/reminders/:id", async (req, res) => {
+    await storage.deleteReminder(parseInt(req.params.id));
+    res.status(204).send();
+  });
+
+  // ── Knowledge Base API ───────────────────────────────────
+  app.get("/api/knowledge", async (_req, res) => {
+    const items = await storage.getAllKnowledge();
+    res.json(items);
+  });
+
+  app.post("/api/knowledge", async (req, res) => {
+    try {
+      const { topic, content, tags } = req.body;
+      if (!topic || !content) return res.status(400).json({ error: "topic and content required" });
+      const item = await storage.addKnowledge({ topic, content, tags: tags || "" });
+      res.status(201).json(item);
+    } catch (err) {
+      res.status(500).json({ error: "Failed to add knowledge" });
+    }
+  });
+
+  app.delete("/api/knowledge/:id", async (req, res) => {
+    await storage.deleteKnowledge(parseInt(req.params.id));
+    res.status(204).send();
+  });
+
+  // ── Translation API ──────────────────────────────────────
+  app.post("/api/translate", async (req, res) => {
+    try {
+      const { text, targetLang } = req.body;
+      if (!text) return res.status(400).json({ error: "text required" });
+      const completion = await getOpenAI().chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: `Translate the following text to ${targetLang || "English"}. Only return the translated text, nothing else:\n\n${text}` }],
+        max_tokens: 1000,
+      });
+      const translated = completion.choices[0]?.message?.content || text;
+      res.json({ translated, targetLang: targetLang || "English" });
+    } catch (err) {
+      res.status(500).json({ error: "Translation failed" });
+    }
+  });
+
+  // ── Suggestions API ──────────────────────────────────────
+  app.post("/api/suggestions", async (req, res) => {
+    try {
+      const { context } = req.body;
+      const completion = await getOpenAI().chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: `Based on this AI conversation context, suggest 3 very short follow-up questions the user might ask. Return as JSON array of strings. Context: "${(context || "").slice(0, 500)}"` }],
+        max_tokens: 200,
+        response_format: { type: "json_object" },
+      });
+      const raw = completion.choices[0]?.message?.content || '{"suggestions":[]}';
+      const parsed = JSON.parse(raw);
+      const suggestions = parsed.suggestions || parsed.questions || parsed.followups || [];
+      res.json({ suggestions: suggestions.slice(0, 3) });
+    } catch (err) {
+      res.json({ suggestions: ["Tell me more", "Can you explain further?", "What are the next steps?"] });
+    }
+  });
+
+  // ── System Status API ────────────────────────────────────
+  app.get("/api/system-status", async (_req, res) => {
+    const memStats = process.memoryUsage();
+    const uptime = process.uptime();
+    res.json({
+      uptime: Math.floor(uptime),
+      memoryMB: Math.round(memStats.heapUsed / 1024 / 1024),
+      memoryTotalMB: Math.round(memStats.heapTotal / 1024 / 1024),
+      nodeVersion: process.version,
+      timestamp: new Date().toISOString(),
+      features: {
+        voice: true, memory: true, context: true, tools: true, search: true,
+        reminders: true, automation: true, personality: true, notifications: true,
+        fileManager: true, translation: true, plugins: true, emotions: true,
+        decisions: true, coding: true, vision: true, knowledge: true,
+        contextTracking: true, multiLanguage: true, cloudSync: false,
+        predictions: true, screenAutomation: false, monitoring: true,
+        autonomousLoop: true, dashboard: true,
+      },
+    });
+  });
+
   // Seed data
   const existingConv = await storage.getAllConversations();
   if (existingConv.length === 0) {

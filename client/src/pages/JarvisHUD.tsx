@@ -1,8 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, Mic, MicOff, Volume2, VolumeX, Globe, Search, Paperclip, Image, X, Square } from "lucide-react";
+import { Send, Mic, Volume2, VolumeX, Globe, Search, Paperclip, Image, X, Square, LayoutDashboard, Sparkles } from "lucide-react";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { WaveformVisualizer } from "@/components/WaveformVisualizer";
+import { JarvisDashboard } from "@/components/JarvisDashboard";
+import { detectEmotion } from "@/lib/emotions";
+import { detectLanguage, type LangResult } from "@/lib/detectLanguage";
 
 /* ─── Constants ─────────────────────────────────────────── */
 const AI_NAME = "Rishi";
@@ -328,6 +331,12 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [clock, setClock] = useState(new Date());
   const [mediaPreview, setMediaPreview] = useState<{ url: string; name: string; type: "image" | "file" } | null>(null);
+  const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [lastAiMessage, setLastAiMessage] = useState("");
+  const [detectedEmotion, setDetectedEmotion] = useState<ReturnType<typeof detectEmotion> | undefined>(undefined);
+  const [detectedLanguage, setDetectedLanguage] = useState<LangResult | undefined>(undefined);
+  const [conversationContext, setConversationContext] = useState<string[]>([]);
+  const [inlineSuggestions, setInlineSuggestions] = useState<string[]>([]);
   const chatboxRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const sendingRef = useRef(false);
@@ -477,9 +486,36 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
         }
       }
 
-      const finalReply = aiResponse.trim() || `${AI_NAME} is ready. How may I assist you?`;
+      let finalReply = aiResponse.trim() || `${AI_NAME} is ready. How may I assist you?`;
+
+      // ── Auto-parse AI tags ──────────────────────────────
+      const memMatches = [...finalReply.matchAll(/\[MEMORY:([^=\]]+)=([^\]]+)\]/g)];
+      for (const m of memMatches) {
+        fetch("/api/memories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: m[1].trim(), value: m[2].trim() }) }).catch(() => {});
+      }
+      const remMatches = [...finalReply.matchAll(/\[REMINDER:([^\]]+)\]/g)];
+      for (const r of remMatches) {
+        fetch("/api/reminders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: r[1].trim() }) }).catch(() => {});
+      }
+      finalReply = finalReply.replace(/\[(MEMORY|REMINDER):[^\]]+\]/g, "").trim();
+
+      setLastAiMessage(finalReply);
       setMessages(prev => [...prev, { role: "ai", text: finalReply, sources }]);
       speak(finalReply.slice(0, 280));
+
+      // ── Emotion & language from user message ─────────────
+      const emotion = detectEmotion(text);
+      setDetectedEmotion(emotion);
+      const lang = detectLanguage(text);
+      setDetectedLanguage(lang);
+
+      // ── Context tracking ─────────────────────────────────
+      const topicSnippet = text.slice(0, 60) + (text.length > 60 ? "..." : "");
+      setConversationContext(prev => [...prev, topicSnippet].slice(-8));
+
+      // ── Inline suggestions (non-blocking) ────────────────
+      fetch("/api/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ context: finalReply.slice(0, 400) }) })
+        .then(r => r.json()).then(d => setInlineSuggestions(d.suggestions || [])).catch(() => {});
     } catch (err: any) {
       console.error("sendMessage error:", err);
       setMessages(prev => [...prev, { role: "ai", text: `⚠ ${AI_NAME} CORE: ${err?.message || "Connection error. Please retry."}` }]);
@@ -553,6 +589,27 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
         </motion.div>
       </div>
 
+      {/* ── Feature indicators bar ── */}
+      {(detectedEmotion || detectedLanguage) && (
+        <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
+          className="flex items-center gap-2 px-3 pb-0.5 flex-shrink-0">
+          {detectedEmotion && detectedEmotion.emotion !== "neutral" && (
+            <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-bold"
+              style={{ background: `${detectedEmotion.color}15`, border: `1px solid ${detectedEmotion.color}35`, color: detectedEmotion.color }}>
+              <span>{detectedEmotion.emoji}</span> {detectedEmotion.emotion.toUpperCase()}
+            </motion.div>
+          )}
+          {detectedLanguage && detectedLanguage.code !== "en" && (
+            <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-bold"
+              style={{ background: "#60a5fa15", border: "1px solid #60a5fa35", color: "#60a5fa" }}>
+              <span>{detectedLanguage.flag}</span> {detectedLanguage.name.toUpperCase()}
+            </motion.div>
+          )}
+        </motion.div>
+      )}
+
       {/* ── AI model selector ── */}
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}
         className="flex items-center gap-2 px-3 pb-1">
@@ -567,6 +624,11 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
             </button>
           ))}
         </div>
+        <motion.button onClick={() => setDashboardOpen(true)} whileTap={{ scale: 0.92 }}
+          className="ml-auto flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-bold tracking-wide transition-all"
+          style={{ background: `${hud}15`, border: `1px solid ${hud}35`, color: hud, boxShadow: `0 0 10px ${hud}20` }}>
+          <LayoutDashboard size={10} /> HUD
+        </motion.button>
       </motion.div>
 
       {/* ── Glowing orb ── */}
@@ -704,6 +766,24 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
         )}
       </AnimatePresence>
 
+      {/* ── Inline suggestions strip ── */}
+      <AnimatePresence>
+        {inlineSuggestions.length > 0 && !thinking && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
+            className="mx-3 mb-1 flex gap-1.5 overflow-x-auto custom-scrollbar flex-shrink-0 pb-0.5">
+            <Sparkles size={9} style={{ color: hud, flexShrink: 0, marginTop: 4 }} />
+            {inlineSuggestions.map((s, i) => (
+              <motion.button key={i} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.08 }}
+                onClick={() => sendMessage(s)}
+                className="flex-shrink-0 px-2.5 py-1 rounded-full text-[8px] font-semibold tracking-wide transition-all hover:brightness-125 whitespace-nowrap"
+                style={{ background: `${hud}0c`, border: `1px solid ${hud}25`, color: `${hud}aa` }}>
+                {s}
+              </motion.button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* ── Input bar ── */}
       <div className="flex gap-2 px-3 pb-3 flex-shrink-0">
 
@@ -796,6 +876,17 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
           {ttsEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
         </button>
       </div>
+
+      {/* ── JARVIS Dashboard panel ── */}
+      <JarvisDashboard
+        accent={hud}
+        isOpen={dashboardOpen}
+        onClose={() => setDashboardOpen(false)}
+        lastAiMessage={lastAiMessage}
+        detectedLanguage={detectedLanguage}
+        detectedEmotion={detectedEmotion}
+        conversationContext={conversationContext}
+      />
     </div>
   );
 }
