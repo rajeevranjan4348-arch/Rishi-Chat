@@ -53,6 +53,14 @@ function AppLaunchCards({ apps }: { apps: ResolvedApp[] }) {
             href={getLaunchUrl(app)}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => {
+              try {
+                const recent = JSON.parse(localStorage.getItem("jarvis_recent_apps") || "[]");
+                const updated = [app.name, ...recent.filter((n: string) => n !== app.name)].slice(0, 8);
+                localStorage.setItem("jarvis_recent_apps", JSON.stringify(updated));
+                window.dispatchEvent(new CustomEvent("jarvis_recent_apps_update"));
+              } catch (e) {}
+            }}
             data-testid={`app-launch-${app.name.toLowerCase().replace(/\s+/g, "-")}-${i}`}
             initial={{ opacity: 0, scale: 0.85 }}
             animate={{ opacity: 1, scale: 1 }}

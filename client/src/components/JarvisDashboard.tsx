@@ -559,7 +559,6 @@ export function JarvisDashboard({ accent, isOpen, onClose, lastAiMessage = "", d
               {/* ── INSIGHTS TAB ───────────────────────────── */}
               {tab === "insights" && (
                 <>
-                  <RecentAppsSection accent={accent} />
                   {/* Emotion Detection */}
                   {detectedEmotion && (
                     <GlassCard>

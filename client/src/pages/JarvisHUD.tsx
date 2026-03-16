@@ -713,7 +713,6 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
           const recent = JSON.parse(localStorage.getItem("jarvis_recent_apps") || "[]");
           const updated = [autoOpenApps[0].name, ...recent.filter((n: string) => n !== autoOpenApps[0].name)].slice(0, 8);
           localStorage.setItem("jarvis_recent_apps", JSON.stringify(updated));
-          window.dispatchEvent(new CustomEvent("jarvis_recent_apps_update"));
         }, 800);
       }
 

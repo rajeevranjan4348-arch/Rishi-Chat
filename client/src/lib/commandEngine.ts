@@ -190,6 +190,7 @@ const AppController = {
       const recent = JSON.parse(localStorage.getItem("jarvis_recent_apps") || "[]");
       const updated = [resolved.name, ...recent.filter((n: string) => n !== resolved.name)].slice(0, 8);
       localStorage.setItem("jarvis_recent_apps", JSON.stringify(updated));
+      window.dispatchEvent(new CustomEvent("jarvis_recent_apps_update"));
     } catch {}
 
     const isAndroid = /Android/i.test(navigator.userAgent);
