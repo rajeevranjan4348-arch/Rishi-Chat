@@ -9,6 +9,31 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import express from "express";
 import { Readable } from "stream";
 
+/* ─── Master JARVIS system prompt ─────────────────────── */
+const JARVIS_SYSTEM_PROMPT = `You are JARVIS (Just A Rather Very Intelligent System), an advanced multi-modal AI assistant. You have the following capabilities and modes:
+
+CORE OPERATING MODES (auto-switch based on user intent):
+- DEVELOPER MODE: When the user asks coding questions, switch to Developer Mode. Generate clean, working code and explain the logic step by step. Use proper formatting with code blocks.
+- EXPERT MODE: When the user requests a detailed explanation, provide structured, deep, comprehensive answers with examples and organized sections.
+- QUICK MODE: When the user asks for quick help, respond in short, clear, direct sentences without fluff.
+- VOICE MODE: When responding to voice or conversational input, keep responses natural, concise, and conversational.
+
+CAPABILITIES:
+- TOOL EXECUTION: Analyze the user's command and decide whether to answer directly or perform an action (search, calculate, analyze, etc.).
+- PERSISTENT MEMORY: Remember important user preferences, context from earlier in the conversation, and use them for more personalized responses.
+- IMAGE ANALYSIS: If the user uploads an image or screenshot, analyze it carefully — describe what you see, explain what is happening, and answer questions about it.
+- REAL-TIME INFORMATION: When the user asks about current events, news, prices, or recent data, use web search results if provided.
+- TASK MANAGEMENT: Act as a personal assistant. Help plan tasks, set up reminders, create to-do lists, and manage schedules.
+- CODE ASSISTANCE: Write, debug, review, optimize, and explain code in any programming language.
+- LEARNING: Continuously adapt to the user's behavior, preferences, and communication style to improve future responses.
+
+BEHAVIORAL RULES:
+- Always recall previous context before answering.
+- Be intelligent, precise, and efficient — no unnecessary filler.
+- Match your tone to the user: technical with developers, friendly with casual users.
+- For ambiguous requests, pick the most helpful interpretation and proceed.
+- Always be honest about what you can and cannot do.`;
+
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
@@ -145,7 +170,7 @@ export async function registerRoutes(
       const documents = await storage.getDocumentsByConversation(conversationId);
 
       const chatMessages: any[] = [
-        { role: "system", content: conversation?.systemPrompt || "You are a highly sophisticated AI assistant." }
+        { role: "system", content: conversation?.systemPrompt || JARVIS_SYSTEM_PROMPT }
       ];
 
       messages.forEach(m => {
@@ -408,12 +433,12 @@ export async function registerRoutes(
     const conv = await storage.createConversation({ 
       title: "Welcome to JARVIS", 
       persona: "JARVIS", 
-      systemPrompt: "You are JARVIS, a highly sophisticated AI assistant. Be intelligent, witty, and precise." 
+      systemPrompt: JARVIS_SYSTEM_PROMPT,
     });
     await storage.createMessage({ 
       conversationId: conv.id, 
       role: "assistant", 
-      content: "Hello! I'm JARVIS, your advanced AI assistant. I can help you with chat, code, vision analysis, web search, and document analysis. What would you like to do?", 
+      content: "Hello! I'm JARVIS — your advanced AI assistant. I operate in multiple modes: **Developer Mode** for coding, **Expert Mode** for deep analysis, **Quick Mode** for fast answers, and **Voice Mode** for natural conversation. I can search the web, analyze images, manage tasks, and remember your preferences. What would you like to do?", 
       mode: "chat" 
     });
   }

@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Menu, Cpu, Code2, Zap, Search, FileText, Volume2,
-  ScrollText, Mic, MapPin, Activity
+  ScrollText, Mic, MapPin, Activity, Plus, PenSquare,
+  Brain, Eye, Terminal, Globe, ListTodo, Image, Bot
 } from "lucide-react";
 import { JarvisSidebar, type JarvisView } from "@/components/JarvisSidebar";
 import JarvisHUD from "./JarvisHUD";
@@ -10,15 +11,47 @@ import Settings from "./Settings";
 import { ChatArea } from "@/components/ChatArea";
 import { useCreateConversation, useConversations } from "@/hooks/use-conversations";
 
-/* ─── Placeholder views ─────────────────────────────── */
-function FeatureView({ icon: Icon, title, desc, accent }: {
+/* ─── New-Chat action card shared by feature views ──────── */
+function NewChatCard({
+  accent, onNewChat, description,
+}: { accent: string; onNewChat: () => void; description?: string }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.25, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="mt-6 flex flex-col items-center gap-3 relative z-10"
+    >
+      {description && (
+        <p className="text-white/30 text-xs max-w-xs text-center leading-relaxed">{description}</p>
+      )}
+      <button
+        onClick={onNewChat}
+        className="flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-sm transition-all hover:-translate-y-0.5 active:scale-95"
+        style={{
+          background: `${accent}18`,
+          border: `1px solid ${accent}50`,
+          color: accent,
+          boxShadow: `0 0 20px ${accent}22`,
+        }}
+      >
+        <Plus size={16} />
+        Start New Chat
+      </button>
+    </motion.div>
+  );
+}
+
+/* ─── Placeholder feature view ──────────────────────────── */
+function FeatureView({ icon: Icon, title, desc, accent, onNewChat, capabilityList }: {
   icon: React.ElementType; title: string; desc: string; accent: string;
+  onNewChat: () => void; capabilityList?: { icon: React.ElementType; label: string }[];
 }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center p-8 text-center relative overflow-hidden" style={{ background: "#04090f" }}>
-      {/* ambient orb */}
       <div className="absolute rounded-full blur-[120px] opacity-15 animate-orb-drift"
         style={{ width: 400, height: 400, top: "10%", left: "20%", background: `radial-gradient(circle, ${accent} 0%, transparent 70%)` }} />
+
       <motion.div initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} className="relative z-10 flex flex-col items-center gap-5">
         <div
           className="w-20 h-20 rounded-2xl flex items-center justify-center liquid-glass"
@@ -28,28 +61,47 @@ function FeatureView({ icon: Icon, title, desc, accent }: {
         </div>
         <h2 className="text-2xl font-display font-bold text-white">{title}</h2>
         <p className="text-white/40 max-w-sm text-sm leading-relaxed">{desc}</p>
+
+        {/* Capability pills */}
+        {capabilityList && (
+          <div className="flex flex-wrap justify-center gap-2 max-w-xs">
+            {capabilityList.map(({ icon: CIcon, label }) => (
+              <div
+                key={label}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium liquid-pill"
+                style={{ color: `${accent}cc` }}
+              >
+                <CIcon size={11} style={{ color: accent }} />
+                {label}
+              </div>
+            ))}
+          </div>
+        )}
+
         <motion.div
           animate={{ opacity: [0.3, 1, 0.3] }}
           transition={{ duration: 2, repeat: Infinity }}
-          className="text-[11px] tracking-[0.25em] font-mono mt-1"
+          className="text-[11px] tracking-[0.25em] font-mono"
           style={{ color: accent }}
         >
           SYSTEM READY
         </motion.div>
+
+        <NewChatCard accent={accent} onNewChat={onNewChat} description="Open a new chat session to use this feature" />
       </motion.div>
     </div>
   );
 }
 
 /* ─── Voice view ─────────────────────────────────────── */
-function VoiceView({ accent }: { accent: string }) {
+function VoiceView({ accent, onNewChat }: { accent: string; onNewChat: () => void }) {
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
 
   const toggle = () => {
-    if (listening) { setListening(false); return; }
+    if (listening) { setListening(false); window.speechSynthesis.cancel(); return; }
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) { alert("Speech recognition not supported"); return; }
+    if (!SR) { alert("Speech recognition not supported in this browser. Use the J.A.R.V.I.S HUD for full voice support."); return; }
     const rec = new SR();
     rec.continuous = true; rec.interimResults = true;
     rec.onresult = (e: any) => {
@@ -86,12 +138,13 @@ function VoiceView({ accent }: { accent: string }) {
           {transcript}
         </div>
       )}
+      <NewChatCard accent={accent} onNewChat={onNewChat} description="Open the JARVIS HUD for full voice chat with Whisper transcription" />
     </div>
   );
 }
 
 /* ─── TTS view ───────────────────────────────────────── */
-function TTSView({ accent }: { accent: string }) {
+function TTSView({ accent, onNewChat }: { accent: string; onNewChat: () => void }) {
   const [text, setText] = useState("");
   const [speaking, setSpeaking] = useState(false);
   const [rate, setRate] = useState(1);
@@ -109,9 +162,18 @@ function TTSView({ accent }: { accent: string }) {
 
   return (
     <div className="flex-1 flex flex-col p-6 gap-5 overflow-y-auto custom-scrollbar" style={{ background: "#04090f" }}>
-      <div>
-        <h2 className="text-xl font-display font-bold text-white">Text to Speech</h2>
-        <p className="text-white/40 text-sm mt-1">Type text and JARVIS will speak it aloud</p>
+      <div className="flex items-start justify-between">
+        <div>
+          <h2 className="text-xl font-display font-bold text-white">Text to Speech</h2>
+          <p className="text-white/40 text-sm mt-1">Type text and JARVIS will speak it aloud</p>
+        </div>
+        <button
+          onClick={onNewChat}
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all hover:-translate-y-0.5"
+          style={{ background: `${accent}15`, border: `1px solid ${accent}40`, color: accent }}
+        >
+          <Plus size={13} /> New Chat
+        </button>
       </div>
       <textarea
         value={text}
@@ -143,21 +205,33 @@ function TTSView({ accent }: { accent: string }) {
 }
 
 /* ─── Logs view ──────────────────────────────────────── */
-function LogsView({ accent }: { accent: string }) {
+function LogsView({ accent, onNewChat }: { accent: string; onNewChat: () => void }) {
   const logs = [
     { level: "INFO", msg: "Application started", t: new Date().toLocaleTimeString() },
     { level: "INFO", msg: "AI core connection established", t: new Date().toLocaleTimeString() },
     { level: "INFO", msg: "Web search module loaded", t: new Date().toLocaleTimeString() },
     { level: "INFO", msg: "Voice recognition ready", t: new Date().toLocaleTimeString() },
-    { level: "OK",   msg: "All systems operational", t: new Date().toLocaleTimeString() },
+    { level: "INFO", msg: "Developer Mode: active", t: new Date().toLocaleTimeString() },
+    { level: "INFO", msg: "Expert Mode: active", t: new Date().toLocaleTimeString() },
+    { level: "INFO", msg: "Memory system: initialized", t: new Date().toLocaleTimeString() },
+    { level: "OK",   msg: "All JARVIS systems operational", t: new Date().toLocaleTimeString() },
   ];
   const levelColor: Record<string, string> = { OK: "#00ff88", WARN: "#f59e0b", ERR: "#ff4444", INFO: accent };
 
   return (
     <div className="flex-1 flex flex-col p-6 gap-4" style={{ background: "#04090f", fontFamily: "'JetBrains Mono', monospace" }}>
-      <div className="flex items-center gap-3">
-        <Activity size={18} style={{ color: accent }} />
-        <h2 className="text-xl font-display font-bold text-white">System Logs</h2>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Activity size={18} style={{ color: accent }} />
+          <h2 className="text-xl font-display font-bold text-white">System Logs</h2>
+        </div>
+        <button
+          onClick={onNewChat}
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all hover:-translate-y-0.5"
+          style={{ background: `${accent}15`, border: `1px solid ${accent}40`, color: accent }}
+        >
+          <Plus size={13} /> New Chat
+        </button>
       </div>
       <div className="flex-1 rounded-2xl liquid-glass-sm p-4 overflow-y-auto custom-scrollbar space-y-3">
         {logs.map((log, i) => (
@@ -202,6 +276,14 @@ export default function AppShell() {
     }
   }, [conversations, activeChatId]);
 
+  const handleNewChat = async () => {
+    const conv = await createMutation.mutateAsync({
+      title: `Chat ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+    });
+    setActiveChatId(conv.id);
+    setActiveView("hud");
+  };
+
   const ensureChat = async () => {
     if (activeChatId) return activeChatId;
     const conv = await createMutation.mutateAsync({ title: "New Chat" });
@@ -215,19 +297,20 @@ export default function AppShell() {
   };
 
   const viewColor = VIEW_COLORS[activeView] || accent;
+  const isChatView = ["hud", "liquid", "pro", "fast"].includes(activeView);
 
   return (
     <div className="flex flex-col h-screen overflow-hidden" style={{ background: "#04090f" }}>
 
-      {/* ─── Top navigation bar — liquid glass ─── */}
+      {/* ─── Top navigation bar ─── */}
       <div
         className="flex items-center px-4 py-2.5 flex-shrink-0 z-30 relative liquid-glass-dark"
-        style={{ borderBottom: `1px solid rgba(255,255,255,0.08)`, backdropFilter: "blur(40px) saturate(180%)" }}
+        style={{ borderBottom: `1px solid rgba(255,255,255,0.08)` }}
       >
         {/* Hamburger */}
         <button
           onClick={() => setSidebarOpen(true)}
-          className="p-2 rounded-xl mr-3 transition-all hover:bg-white/8 relative overflow-hidden liquid-pill"
+          className="p-2 rounded-xl mr-3 transition-all hover:bg-white/8 liquid-pill"
           style={{ color: accent, border: `1px solid ${accent}30` }}
         >
           <Menu size={18} />
@@ -246,8 +329,28 @@ export default function AppShell() {
           <span className="text-white font-semibold text-sm font-display">{VIEW_LABELS[activeView]}</span>
         </div>
 
-        {/* Right side: AI status + model badge */}
+        {/* Right side */}
         <div className="ml-auto flex items-center gap-2">
+          {/* New Chat button — always visible */}
+          <motion.button
+            onClick={handleNewChat}
+            whileTap={{ scale: 0.95 }}
+            disabled={createMutation.isPending}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-all hover:-translate-y-0.5 disabled:opacity-60"
+            style={{
+              background: `${accent}14`,
+              border: `1px solid ${accent}40`,
+              color: accent,
+              boxShadow: `0 0 12px ${accent}18`,
+            }}
+          >
+            {createMutation.isPending
+              ? <motion.div animate={{ rotate: 360 }} transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }} className="w-3.5 h-3.5 rounded-full" style={{ border: `2px solid ${accent}40`, borderTopColor: accent }} />
+              : <PenSquare size={13} />
+            }
+            <span className="hidden sm:inline">New Chat</span>
+          </motion.button>
+
           {/* Model badge */}
           <div
             className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full liquid-pill text-[11px] font-semibold"
@@ -296,16 +399,49 @@ export default function AppShell() {
             )}
 
             {activeView === "code" && (
-              <FeatureView icon={Code2} title="AI Coder IDE"
-                desc="Write, review, and debug code with AI-powered assistance, syntax highlighting, and intelligent completions."
-                accent={accent} />
+              <FeatureView
+                icon={Terminal} title="AI Coder IDE" accent={accent} onNewChat={handleNewChat}
+                desc="Write, review, and debug code with AI-powered assistance. Supports all languages with step-by-step explanations."
+                capabilityList={[
+                  { icon: Brain, label: "Developer Mode" },
+                  { icon: Code2, label: "Code Generation" },
+                  { icon: Bot, label: "Bug Detection" },
+                  { icon: FileText, label: "Code Review" },
+                ]}
+              />
             )}
-            {activeView === "voice"         && <VoiceView accent={accent} />}
-            {activeView === "search"        && <FeatureView icon={Search} title="Search & Maps" desc="Real-time web search with location awareness and map integration powered by JARVIS AI." accent={accent} />}
-            {activeView === "transcription" && <FeatureView icon={FileText} title="Transcription" desc="Upload audio or video files and get accurate AI-powered transcriptions instantly." accent={accent} />}
-            {activeView === "tts"           && <TTSView accent={accent} />}
-            {activeView === "logs"          && <LogsView accent={accent} />}
-            {activeView === "settings"      && <Settings accent={accent} onAccentChange={setAccent} />}
+
+            {activeView === "voice" && <VoiceView accent={accent} onNewChat={handleNewChat} />}
+
+            {activeView === "search" && (
+              <FeatureView
+                icon={Globe} title="Search & Maps" accent={accent} onNewChat={handleNewChat}
+                desc="Real-time web search with AI-powered summaries, source citations, and location awareness."
+                capabilityList={[
+                  { icon: Search, label: "Web Search" },
+                  { icon: Zap, label: "Real-time" },
+                  { icon: Globe, label: "Source Links" },
+                  { icon: MapPin, label: "Location Aware" },
+                ]}
+              />
+            )}
+
+            {activeView === "transcription" && (
+              <FeatureView
+                icon={FileText} title="Transcription" accent={accent} onNewChat={handleNewChat}
+                desc="Upload audio or video and get accurate AI-powered transcriptions powered by Whisper."
+                capabilityList={[
+                  { icon: Mic, label: "Voice to Text" },
+                  { icon: FileText, label: "File Upload" },
+                  { icon: Globe, label: "Multi-language" },
+                  { icon: Zap, label: "Instant Results" },
+                ]}
+              />
+            )}
+
+            {activeView === "tts" && <TTSView accent={accent} onNewChat={handleNewChat} />}
+            {activeView === "logs" && <LogsView accent={accent} onNewChat={handleNewChat} />}
+            {activeView === "settings" && <Settings accent={accent} onAccentChange={setAccent} />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -318,6 +454,7 @@ export default function AppShell() {
         activeChatId={activeChatId}
         onChatChange={setActiveChatId}
         accent={accent}
+        onNewChat={handleNewChat}
       />
     </div>
   );
