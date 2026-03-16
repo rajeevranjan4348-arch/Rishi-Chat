@@ -7,6 +7,7 @@ import { JarvisDashboard } from "@/components/JarvisDashboard";
 import { AppsGrid } from "@/components/AppsGrid";
 import { detectEmotion } from "@/lib/emotions";
 import { detectLanguage, type LangResult } from "@/lib/detectLanguage";
+import { resolveApp, getLaunchUrl } from "@/lib/urlResolver";
 
 /* ─── Constants ─────────────────────────────────────────── */
 const AI_NAME = "Rishi";
@@ -37,6 +38,13 @@ const audioQ: HTMLAudioElement[] = [];
 let audioPlaying = false;
 
 async function elevenSpeak(text: string) {
+  const playBlob = async (blob: Blob) => {
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audioQ.push(audio);
+    if (!audioPlaying) playNext();
+  };
+
   try {
     const r = await fetch("/api/elevenlabs-tts", {
       method: "POST",
@@ -44,15 +52,19 @@ async function elevenSpeak(text: string) {
       body: JSON.stringify({ text: text.slice(0, 500), voiceId: ELEVENLABS_VOICE_ID }),
     });
     if (!r.ok) throw new Error("EL failed");
-    const blob = await r.blob();
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    audioQ.push(audio);
-    if (!audioPlaying) playNext();
+    await playBlob(await r.blob());
   } catch {
-    const u = new SpeechSynthesisUtterance(text.slice(0, 300));
-    u.rate = 0.95; u.pitch = 0.7; u.voice = speechSynthesis.getVoices().find(v => v.name.toLowerCase().includes("male") || v.name.includes("David") || v.name.includes("James")) || null;
-    window.speechSynthesis.speak(u);
+    try {
+      const r = await fetch("/api/voice-response", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text.slice(0, 500) }),
+      });
+      if (!r.ok) throw new Error("OpenAI TTS failed");
+      await playBlob(await r.blob());
+    } catch {
+      // silent fail — no audio available
+    }
   }
 }
 function playNext() {
@@ -65,7 +77,6 @@ function playNext() {
 }
 function stopAudio() {
   audioQ.length = 0; audioPlaying = false;
-  window.speechSynthesis.cancel();
 }
 
 /* ─── Chat message type ──────────────────────────────────── */
@@ -569,6 +580,26 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
   const sendMessage = useCallback(async (text: string, media?: { url: string; name: string; type: "image" | "file" }) => {
     const hasContent = text.trim() || media;
     if (!hasContent || sendingRef.current) return;
+
+    // ── Client-side "open X" instant interception ─────────────
+    const openMatch = text.trim().match(/^(?:open|launch|go to|visit|start)\s+(.+)$/i);
+    if (openMatch && !media) {
+      const appName = openMatch[1].trim().toLowerCase();
+      const resolved = resolveApp(appName);
+      if (resolved) {
+        const launchUrl = getLaunchUrl(resolved);
+        window.open(launchUrl, "_blank", "noopener,noreferrer");
+        setMessages(prev => [
+          ...prev,
+          { role: "user", text: text.trim() },
+          { role: "ai", text: `Opening ${resolved.name} ${resolved.icon} for you, sir.` },
+        ]);
+        setInput("");
+        speak(`Opening ${resolved.name} for you, sir.`);
+        return;
+      }
+    }
+
     sendingRef.current = true;
 
     setMessages(prev => [...prev, {

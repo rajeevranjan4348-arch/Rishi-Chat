@@ -416,7 +416,7 @@ export async function registerRoutes(
     }
   });
 
-  // OpenAI TTS fallback endpoint
+  // OpenAI TTS fallback endpoint — uses gpt-audio model
   app.post("/api/voice-response", async (req, res) => {
     try {
       const { text, voice = "onyx" } = req.body;
@@ -425,16 +425,21 @@ export async function registerRoutes(
         return res.status(400).json({ error: "No text provided" });
       }
 
-      const audioStream = await getOpenAI().audio.speech.create({
-        model: "tts-1",
-        voice: voice as "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer",
-        input: text,
-        response_format: "mp3",
+      const response = await getOpenAI().chat.completions.create({
+        model: "gpt-audio",
+        modalities: ["text", "audio"],
+        audio: { voice: voice as "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer", format: "mp3" },
+        messages: [
+          { role: "system", content: "You are an assistant that performs text-to-speech. Repeat the user's message verbatim." },
+          { role: "user", content: text },
+        ],
       });
 
-      const buffer = await audioStream.arrayBuffer();
+      const audioData = (response.choices[0]?.message as any)?.audio?.data ?? "";
+      const buffer = Buffer.from(audioData, "base64");
       res.setHeader("Content-Type", "audio/mpeg");
-      res.send(Buffer.from(buffer));
+      res.setHeader("Content-Length", buffer.length);
+      res.send(buffer);
     } catch (error) {
       console.error("TTS error:", error);
       res.status(500).json({ error: "Audio generation failed" });
