@@ -40,7 +40,7 @@ function AmbientOrbs() {
 
 export function ChatArea({ chatId }: ChatAreaProps) {
   const { data: conversation, isLoading } = useConversation(chatId || 0);
-  const { sendMessage, streamingMessage, isStreaming, pendingUserMessage } = useChatStream(chatId || 0);
+  const { sendMessage, streamingMessage, streamingSources, isStreaming, pendingUserMessage } = useChatStream(chatId || 0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const createMutation = useCreateConversation();
 
@@ -170,7 +170,7 @@ export function ChatArea({ chatId }: ChatAreaProps) {
           <AnimatePresence mode="wait">
             {isStreaming && !streamingMessage && <ThinkingIndicator key="thinking" />}
             {isStreaming && streamingMessage && (
-              <MessageBubble key="streaming" message={{ role: "assistant", content: streamingMessage }} />
+              <MessageBubble key="streaming" message={{ role: "assistant", content: streamingMessage }} streamingSources={streamingSources} />
             )}
           </AnimatePresence>
         </div>

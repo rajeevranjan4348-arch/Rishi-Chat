@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, Mic, MicOff, Volume2, VolumeX, Globe, Search, Paperclip, Image, X } from "lucide-react";
+import { Send, Mic, MicOff, Volume2, VolumeX, Globe, Search, Paperclip, Image, X, Square } from "lucide-react";
+import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
+import { WaveformVisualizer } from "@/components/WaveformVisualizer";
 
 /* ─── Constants ─────────────────────────────────────────── */
 const AI_NAME = "Rishi";
-const ELEVENLABS_VOICE_ID = "IvLWq57RKibBrqZGpQrC";
+const ELEVENLABS_VOICE_ID = "pNInz6obpgDQGcFmaJgB"; // Adam — deep natural male voice
 const PERSONAS = ["Witty", "Professional", "Friendly", "Sarcastic", "Technical"];
 
 type AIModel = "gpt" | "claude" | "gemini";
@@ -45,7 +47,7 @@ async function elevenSpeak(text: string) {
     if (!audioPlaying) playNext();
   } catch {
     const u = new SpeechSynthesisUtterance(text.slice(0, 300));
-    u.rate = 0.95; u.pitch = 0.8;
+    u.rate = 0.95; u.pitch = 0.7; u.voice = speechSynthesis.getVoices().find(v => v.name.toLowerCase().includes("male") || v.name.includes("David") || v.name.includes("James")) || null;
     window.speechSynthesis.speak(u);
   }
 }
@@ -105,7 +107,6 @@ function BootScreen({ onDone, accent }: { onDone: () => void; accent: string }) 
       exit={{ opacity: 0 }}
       transition={{ duration: 0.5 }}
     >
-      {/* Animated rings */}
       <div className="relative flex items-center justify-center mb-8" style={{ width: 160, height: 160 }}>
         {[1, 2, 3].map(i => (
           <motion.div key={i} className="absolute rounded-full border"
@@ -123,7 +124,6 @@ function BootScreen({ onDone, accent }: { onDone: () => void; accent: string }) 
         </motion.div>
       </div>
 
-      {/* Boot lines */}
       <div className="w-72 space-y-1 mb-6">
         {BOOT_LINES.slice(0, lineIdx + 1).map((line, i) => (
           <motion.div key={i} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}
@@ -139,7 +139,6 @@ function BootScreen({ onDone, accent }: { onDone: () => void; accent: string }) 
         ))}
       </div>
 
-      {/* Progress bar */}
       <div className="w-72 h-1 rounded-full overflow-hidden" style={{ background: `${accent}22` }}>
         <motion.div className="h-full rounded-full" style={{ background: accent, boxShadow: `0 0 8px ${accent}` }}
           animate={{ width: `${progress}%` }} transition={{ duration: 0.3 }}
@@ -162,13 +161,16 @@ export function GlowingOrb({ listening, thinking, accent }: { listening: boolean
         />
       ))}
       <motion.div className="absolute rounded-full"
-        style={{ width: 120, height: 120, background: `radial-gradient(circle, ${accent}33 0%, transparent 70%)`, filter: "blur(10px)" }}
+        style={{ width: 120, height: 120, background: `radial-gradient(circle, ${listening ? "#ff444433" : `${accent}33`} 0%, transparent 70%)`, filter: "blur(10px)" }}
         animate={{ scale: listening ? [1, 1.3, 1] : thinking ? [1, 1.12, 1] : [1, 1.04, 1] }}
         transition={{ duration: listening ? 0.35 : 2, repeat: Infinity }}
       />
       <motion.div className="rounded-full relative overflow-hidden flex items-center justify-center"
-        style={{ width: 96, height: 96, background: `radial-gradient(circle at 33% 33%, white 0%, ${accent} 28%, #003f40 68%, #000 100%)`, boxShadow: `0 0 36px ${accent}, 0 0 72px ${accent}66` }}
-        animate={{ boxShadow: listening ? [`0 0 36px ${accent}, 0 0 72px #f0044466`, `0 0 56px ${accent}, 0 0 100px #f0044499`, `0 0 36px ${accent}, 0 0 72px #f0044466`] : [`0 0 36px ${accent}, 0 0 72px ${accent}66`, `0 0 52px ${accent}, 0 0 100px ${accent}99`, `0 0 36px ${accent}, 0 0 72px ${accent}66`], scale: [1, 1.02, 1] }}
+        style={{ width: 96, height: 96, background: `radial-gradient(circle at 33% 33%, white 0%, ${listening ? "#ff4444" : accent} 28%, #003f40 68%, #000 100%)`, boxShadow: `0 0 36px ${listening ? "#ff4444" : accent}, 0 0 72px ${listening ? "#ff444466" : `${accent}66`}` }}
+        animate={{ boxShadow: listening
+          ? [`0 0 36px #ff4444, 0 0 72px #ff444466`, `0 0 56px #ff4444, 0 0 100px #ff444499`, `0 0 36px #ff4444, 0 0 72px #ff444466`]
+          : [`0 0 36px ${accent}, 0 0 72px ${accent}66`, `0 0 52px ${accent}, 0 0 100px ${accent}99`, `0 0 36px ${accent}, 0 0 72px ${accent}66`],
+          scale: [1, 1.02, 1] }}
         transition={{ duration: listening ? 0.4 : 2.5, repeat: Infinity }}
       >
         <div className="absolute rounded-full" style={{ width: 32, height: 32, top: 12, left: 12, background: "rgba(255,255,255,0.4)", filter: "blur(8px)" }} />
@@ -178,9 +180,8 @@ export function GlowingOrb({ listening, thinking, accent }: { listening: boolean
             transition={{ duration: 1.4, repeat: Infinity, ease: "linear" }}
           />
         )}
-        {/* Name in orb */}
         <span className="relative z-10 text-[7px] font-black tracking-widest" style={{ color: "rgba(0,0,0,0.7)", fontFamily: "'Orbitron', monospace" }}>
-          {AI_NAME.toUpperCase()}
+          {listening ? "REC" : AI_NAME.toUpperCase()}
         </span>
       </motion.div>
     </div>
@@ -212,93 +213,12 @@ function SourceCards({ sources, accent }: { sources: string[]; accent: string })
   );
 }
 
-/* ─── Voice recording overlay ────────────────────────────── */
-function VoiceOverlay({ onClose, onResult, accent }: { onClose: () => void; onResult: (t: string) => void; accent: string }) {
-  const [transcript, setTranscript] = useState("");
-  const [status, setStatus] = useState<"listening" | "done" | "error">("listening");
-  const recRef = useRef<any>(null);
-
-  useEffect(() => {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) { setStatus("error"); return; }
-    const rec = new SR();
-    recRef.current = rec;
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.onresult = (e: any) => {
-      let t = "";
-      for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
-      setTranscript(t);
-    };
-    rec.onend = () => setStatus("done");
-    rec.onerror = () => setStatus("error");
-    rec.start();
-    return () => { try { rec.stop(); } catch {} };
-  }, []);
-
-  const send = () => {
-    try { recRef.current?.stop(); } catch {}
-    if (transcript.trim()) onResult(transcript.trim());
-    onClose();
-  };
-
-  return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="absolute inset-0 z-40 flex flex-col items-center justify-center"
-      style={{ background: "rgba(2,10,10,0.94)", backdropFilter: "blur(12px)" }}
-    >
-      {/* Pulsing mic orb */}
-      <div className="relative flex items-center justify-center mb-6" style={{ width: 140, height: 140 }}>
-        {status === "listening" && [1, 2].map(i => (
-          <motion.div key={i} className="absolute rounded-full"
-            style={{ width: 60 + i * 50, height: 60 + i * 50, border: `2px solid ${accent}`, opacity: 0.3 - i * 0.1 }}
-            animate={{ scale: [1, 1.3 + i * 0.1, 1], opacity: [0.3, 0, 0.3] }}
-            transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.3 }}
-          />
-        ))}
-        <motion.div className="rounded-full flex items-center justify-center cursor-pointer"
-          style={{ width: 80, height: 80, background: status === "error" ? "#ff444422" : `${accent}22`, border: `2px solid ${status === "error" ? "#ff4444" : accent}`, boxShadow: `0 0 30px ${status === "error" ? "#ff4444" : accent}55` }}
-          animate={{ scale: status === "listening" ? [1, 1.08, 1] : 1 }}
-          transition={{ duration: 0.7, repeat: status === "listening" ? Infinity : 0 }}
-          onClick={() => { try { recRef.current?.stop(); } catch {} setStatus("done"); }}
-        >
-          <Mic size={34} style={{ color: status === "error" ? "#ff4444" : accent }} />
-        </motion.div>
-      </div>
-
-      <div className="text-[11px] tracking-widest mb-3" style={{ color: accent, fontFamily: "'Orbitron', monospace" }}>
-        {status === "listening" ? "LISTENING..." : status === "done" ? "CAPTURED" : "MIC NOT AVAILABLE"}
-      </div>
-
-      {transcript && (
-        <div className="max-w-xs mx-4 p-3 rounded-xl border text-[12px] text-center mb-4"
-          style={{ background: `${accent}0a`, borderColor: `${accent}44`, color: "rgba(255,255,255,0.8)" }}>
-          {transcript}
-        </div>
-      )}
-
-      <div className="flex gap-3">
-        <button onClick={onClose} className="px-4 py-2 rounded-xl border text-[11px] transition-all"
-          style={{ borderColor: "rgba(255,255,255,0.2)", color: "rgba(255,255,255,0.5)" }}>
-          CANCEL
-        </button>
-        {transcript && (
-          <button onClick={send} className="px-5 py-2 rounded-xl text-[11px] font-bold transition-all"
-            style={{ background: `${accent}22`, border: `1px solid ${accent}`, color: accent, boxShadow: `0 0 12px ${accent}44` }}>
-            SEND
-          </button>
-        )}
-      </div>
-    </motion.div>
-  );
-}
-
 /* ─── Main HUD ───────────────────────────────────────────── */
 export default function JarvisHUD({ conversationId }: { conversationId: number }) {
   const [booting, setBooting] = useState(true);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
-  const [showVoice, setShowVoice] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [ttsEnabled, setTtsEnabled] = useState(true);
   const [persona, setPersona] = useState("Witty");
   const [aiModel, setAiModel] = useState<AIModel>("gpt");
@@ -308,9 +228,59 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
   const [mediaPreview, setMediaPreview] = useState<{ url: string; name: string; type: "image" | "file" } | null>(null);
   const chatboxRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const sendingRef = useRef(false); // prevent double-send
+  const sendingRef = useRef(false);
 
   const hud = (window as any).__jarvisAccent || "#00fff7";
+
+  /* ── Voice recorder ── */
+  const {
+    state: recordingState,
+    duration,
+    audioLevel,
+    startRecording,
+    stopRecording,
+    resetRecording,
+  } = useVoiceRecorder();
+
+  const isRecording = recordingState === "recording";
+
+  const handleMicClick = useCallback(async () => {
+    if (isTranscribing || thinking) return;
+
+    if (isRecording) {
+      // Stop and transcribe
+      const blob = await stopRecording();
+      if (blob.size === 0) { resetRecording(); return; }
+
+      setIsTranscribing(true);
+      try {
+        const resp = await fetch("/api/voice-transcribe", {
+          method: "POST",
+          body: blob,
+          headers: { "Content-Type": "audio/webm" },
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          const transcript: string = data.transcript?.trim();
+          if (transcript) {
+            setInput(transcript);
+            // Auto-send after short delay so user sees it
+            setTimeout(() => {
+              sendMessage(transcript);
+            }, 200);
+          }
+        }
+      } catch (err) {
+        console.error("Transcription error:", err);
+      } finally {
+        setIsTranscribing(false);
+        resetRecording();
+      }
+    } else {
+      // Start recording
+      await startRecording();
+    }
+  }, [isRecording, isTranscribing, thinking, startRecording, stopRecording, resetRecording]);
 
   useEffect(() => { const t = setInterval(() => setClock(new Date()), 1000); return () => clearInterval(t); }, []);
 
@@ -323,7 +293,6 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
     if (chatboxRef.current) chatboxRef.current.scrollTop = chatboxRef.current.scrollHeight;
   }, [messages, thinking]);
 
-  // Greeting after boot
   const handleBootDone = useCallback(() => {
     setBooting(false);
     elevenSpeak(`Hello sir. ${AI_NAME} systems fully operational. All neural cores online. How may I assist you today?`);
@@ -393,7 +362,6 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
             } catch {}
           }
         }
-        // Flush leftover buffer
         if (buffer.startsWith("data: ")) {
           try {
             const d = JSON.parse(buffer.slice(6));
@@ -415,11 +383,6 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
     }
   }, [conversationId, persona, aiModel, speak]);
 
-  const handleVoiceResult = useCallback((t: string) => {
-    setInput(t);
-    sendMessage(t);
-  }, [sendMessage]);
-
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -429,6 +392,7 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
   };
 
   const pad = (n: number) => String(n).padStart(2, "0");
+  const formatDuration = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
   return (
     <div className="relative flex flex-col overflow-hidden"
@@ -439,14 +403,8 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
         {booting && <BootScreen key="boot" onDone={handleBootDone} accent={hud} />}
       </AnimatePresence>
 
-      {/* ── Voice overlay ── */}
-      <AnimatePresence>
-        {showVoice && <VoiceOverlay key="voice" onClose={() => setShowVoice(false)} onResult={handleVoiceResult} accent={hud} />}
-      </AnimatePresence>
-
       {/* ── HUD panels ── */}
       <div className="flex gap-2 px-3 pt-3 pb-1 flex-shrink-0">
-        {/* System */}
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}
           className="flex-1 rounded-xl p-2.5 border"
           style={{ background: "rgba(0,255,247,0.05)", borderColor: hud, boxShadow: `0 0 10px ${hud}44, inset 0 0 6px ${hud}11` }}>
@@ -457,7 +415,6 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
           <div className="text-[8px] opacity-40">🌐 EN</div>
         </motion.div>
 
-        {/* Weather */}
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
           className="flex-1 rounded-xl p-2.5 border"
           style={{ background: "rgba(0,255,247,0.05)", borderColor: hud, boxShadow: `0 0 10px ${hud}44, inset 0 0 6px ${hud}11` }}>
@@ -476,7 +433,6 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
           )}
         </motion.div>
 
-        {/* Persona */}
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
           className="flex-1 rounded-xl p-2.5 border"
           style={{ background: "rgba(0,255,247,0.05)", borderColor: hud, boxShadow: `0 0 10px ${hud}44, inset 0 0 6px ${hud}11` }}>
@@ -509,7 +465,7 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
 
       {/* ── Glowing orb ── */}
       <div className="flex justify-center flex-shrink-0 pb-1">
-        <GlowingOrb listening={showVoice} thinking={thinking} accent={hud} />
+        <GlowingOrb listening={isRecording} thinking={thinking} accent={hud} />
       </div>
 
       {/* ── Chat box ── */}
@@ -548,7 +504,6 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
           </motion.div>
         ))}
 
-        {/* Thinking animation */}
         <AnimatePresence>
           {thinking && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -583,20 +538,102 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
         )}
       </AnimatePresence>
 
+      {/* ── Voice waveform strip (shown while recording / transcribing) ── */}
+      <AnimatePresence>
+        {(isRecording || isTranscribing) && (
+          <motion.div
+            key="wavestrip"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="mx-3 mb-1 overflow-hidden"
+          >
+            <div
+              className="flex items-center gap-3 px-3 py-2 rounded-xl"
+              style={{ background: isTranscribing ? `rgba(168,85,247,0.1)` : "rgba(255,68,68,0.08)", border: `1px solid ${isTranscribing ? "rgba(168,85,247,0.4)" : "rgba(255,68,68,0.35)"}` }}
+            >
+              {isTranscribing ? (
+                <>
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                    className="w-4 h-4 rounded-full flex-shrink-0"
+                    style={{ border: "2px solid rgba(168,85,247,0.3)", borderTopColor: "#a855f7" }}
+                  />
+                  <span className="text-[9px] tracking-widest" style={{ color: "#a855f7" }}>TRANSCRIBING AUDIO...</span>
+                </>
+              ) : (
+                <>
+                  <motion.div
+                    animate={{ scale: [1, 1.4, 1], opacity: [1, 0.5, 1] }}
+                    transition={{ duration: 0.6, repeat: Infinity }}
+                    className="w-2 h-2 rounded-full flex-shrink-0"
+                    style={{ background: "#ff4444", boxShadow: "0 0 6px #ff4444" }}
+                  />
+                  <div className="flex-1">
+                    <WaveformVisualizer audioLevel={audioLevel} isRecording={isRecording} />
+                  </div>
+                  <span className="text-[9px] font-mono flex-shrink-0" style={{ color: "#ff6666" }}>
+                    {formatDuration(duration)}
+                  </span>
+                  <span className="text-[8px] opacity-50 tracking-widest flex-shrink-0">TAP ■ TO SEND</span>
+                </>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* ── Input bar ── */}
       <div className="flex gap-2 px-3 pb-3 flex-shrink-0">
-        {/* Voice button — opens full overlay */}
-        <button onClick={() => setShowVoice(true)}
+
+        {/* Mic button — click to start, click again to stop & transcribe */}
+        <motion.button
+          onClick={handleMicClick}
+          disabled={isTranscribing || thinking}
+          whileTap={{ scale: 0.92 }}
           className="p-2.5 rounded-xl border transition-all flex-shrink-0 relative"
-          style={{ background: `${hud}15`, borderColor: hud, color: hud, boxShadow: `0 0 10px ${hud}44` }}>
-          <Mic size={18} />
-          <motion.span
-            animate={{ scale: [1, 1.4, 1], opacity: [0.6, 0, 0.6] }}
-            transition={{ duration: 2, repeat: Infinity }}
-            className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full"
-            style={{ background: "#00ff44" }}
-          />
-        </button>
+          style={{
+            background: isRecording ? "rgba(255,68,68,0.2)" : `${hud}15`,
+            borderColor: isRecording ? "#ff4444" : hud,
+            color: isRecording ? "#ff4444" : hud,
+            boxShadow: isRecording ? "0 0 16px rgba(255,68,68,0.5)" : `0 0 10px ${hud}44`,
+          }}
+          title={isRecording ? "Stop recording" : "Start voice input"}
+        >
+          {isRecording ? (
+            <Square size={18} className="fill-current" />
+          ) : isTranscribing ? (
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+              className="w-[18px] h-[18px] rounded-full"
+              style={{ border: `2px solid ${hud}44`, borderTopColor: hud }}
+            />
+          ) : (
+            <Mic size={18} />
+          )}
+
+          {/* Live green dot when idle */}
+          {!isRecording && !isTranscribing && (
+            <motion.span
+              animate={{ scale: [1, 1.4, 1], opacity: [0.6, 0, 0.6] }}
+              transition={{ duration: 2, repeat: Infinity }}
+              className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full"
+              style={{ background: "#00ff44" }}
+            />
+          )}
+
+          {/* Red pulsing ring when recording */}
+          {isRecording && (
+            <motion.span
+              animate={{ scale: [1, 1.6, 1], opacity: [0.8, 0, 0.8] }}
+              transition={{ duration: 0.8, repeat: Infinity }}
+              className="absolute inset-0 rounded-xl"
+              style={{ border: "2px solid #ff4444", pointerEvents: "none" }}
+            />
+          )}
+        </motion.button>
 
         {/* File attach */}
         <button onClick={() => fileInputRef.current?.click()}
@@ -606,18 +643,25 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
         </button>
         <input ref={fileInputRef} type="file" accept="image/*,video/*,.pdf,.txt,.doc,.docx" className="hidden" onChange={handleFileSelect} />
 
-        {/* Text input */}
-        <input value={input} onChange={e => setInput(e.target.value)}
-          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(input, mediaPreview || undefined); } }}
-          placeholder={`Message ${AI_NAME}...`}
-          disabled={thinking}
-          className="flex-1 px-3 py-2.5 rounded-xl border outline-none text-[12px] min-w-0"
-          style={{ background: "#001919", borderColor: hud, color: hud, fontFamily: "'Orbitron', monospace", boxShadow: `inset 0 0 8px ${hud}11`, caretColor: hud }}
-        />
+        {/* Text input — hides when recording and shows waveform instead */}
+        {!isRecording && !isTranscribing ? (
+          <input value={input} onChange={e => setInput(e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(input, mediaPreview || undefined); } }}
+            placeholder={`Message ${AI_NAME}...`}
+            disabled={thinking}
+            className="flex-1 px-3 py-2.5 rounded-xl border outline-none text-[12px] min-w-0"
+            style={{ background: "#001919", borderColor: hud, color: hud, fontFamily: "'Orbitron', monospace", boxShadow: `inset 0 0 8px ${hud}11`, caretColor: hud }}
+          />
+        ) : (
+          <div className="flex-1 flex items-center justify-center rounded-xl border text-[9px] tracking-widest"
+            style={{ background: "#001919", borderColor: isTranscribing ? "rgba(168,85,247,0.5)" : "rgba(255,68,68,0.5)", color: isTranscribing ? "#a855f7" : "#ff6666" }}>
+            {isTranscribing ? "PROCESSING SPEECH..." : "VOICE INPUT ACTIVE"}
+          </div>
+        )}
 
         {/* Send */}
         <button onClick={() => sendMessage(input, mediaPreview || undefined)}
-          disabled={thinking || (!input.trim() && !mediaPreview)}
+          disabled={thinking || isRecording || isTranscribing || (!input.trim() && !mediaPreview)}
           className="p-2.5 rounded-xl border transition-all flex-shrink-0"
           style={{ background: thinking ? `${hud}08` : `${hud}22`, borderColor: hud, color: hud, boxShadow: `0 0 6px ${hud}33` }}>
           {thinking
@@ -625,7 +669,7 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
             : <Send size={18} />}
         </button>
 
-        {/* TTS */}
+        {/* TTS toggle */}
         <button onClick={() => { if (ttsEnabled) stopAudio(); setTtsEnabled(!ttsEnabled); }}
           className="p-2.5 rounded-xl border transition-all flex-shrink-0"
           style={{ background: `${hud}11`, borderColor: ttsEnabled ? hud : `${hud}33`, color: ttsEnabled ? hud : `${hud}33` }}>

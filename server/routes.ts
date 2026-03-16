@@ -339,7 +339,7 @@ export async function registerRoutes(
   // ElevenLabs TTS endpoint — uses the JARVIS voice ID
   app.post("/api/elevenlabs-tts", async (req, res) => {
     try {
-      const { text, voiceId = "IvLWq57RKibBrqZGpQrC" } = req.body;
+      const { text, voiceId = "pNInz6obpgDQGcFmaJgB" } = req.body;
       if (!text) return res.status(400).json({ error: "No text provided" });
 
       const elevenRes = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
@@ -380,7 +380,7 @@ export async function registerRoutes(
   // OpenAI TTS fallback endpoint
   app.post("/api/voice-response", async (req, res) => {
     try {
-      const { text, voice = "alloy" } = req.body;
+      const { text, voice = "onyx" } = req.body;
 
       if (!text) {
         return res.status(400).json({ error: "No text provided" });
