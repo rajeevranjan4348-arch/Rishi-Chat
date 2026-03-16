@@ -282,10 +282,10 @@ export async function registerRoutes(
         } else {
           // Default: OpenAI GPT
           const stream = await getOpenAI().chat.completions.create({
-            model: "gpt-5.2",
+            model: "gpt-4o",
             messages: chatMessages,
             stream: true,
-            max_completion_tokens: 8192,
+            max_tokens: 8192,
           });
 
           for await (const chunk of stream) {

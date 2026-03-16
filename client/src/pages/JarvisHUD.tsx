@@ -92,96 +92,198 @@ function BootScreen({ onDone, accent }: { onDone: () => void; accent: string }) 
     const interval = setInterval(() => {
       setLineIdx(i => {
         const next = i + 1;
-        if (next >= BOOT_LINES.length) { clearInterval(interval); setTimeout(onDone, 600); }
+        if (next >= BOOT_LINES.length) { clearInterval(interval); setTimeout(onDone, 800); }
         return Math.min(next, BOOT_LINES.length - 1);
       });
       setProgress(p => Math.min(p + 100 / BOOT_LINES.length, 100));
-    }, 320);
+    }, 340);
     return () => clearInterval(interval);
   }, [onDone]);
 
   return (
     <motion.div
       className="absolute inset-0 z-50 flex flex-col items-center justify-center"
-      style={{ background: "#020a0a", fontFamily: "'Orbitron', monospace" }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.5 }}
+      style={{ background: "radial-gradient(ellipse at 50% 40%, #001a1a 0%, #000d0d 55%, #000508 100%)", fontFamily: "'Orbitron', monospace" }}
+      exit={{ opacity: 0, scale: 1.04 }}
+      transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className="relative flex items-center justify-center mb-8" style={{ width: 160, height: 160 }}>
+      {/* Ambient background glow */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <motion.div
+          className="absolute rounded-full"
+          style={{ width: 500, height: 500, top: "50%", left: "50%", transform: "translate(-50%, -60%)", background: `radial-gradient(circle, ${accent}12 0%, transparent 70%)`, filter: "blur(40px)" }}
+          animate={{ scale: [1, 1.15, 1], opacity: [0.6, 1, 0.6] }}
+          transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+        />
+      </div>
+
+      {/* Liquid glass orb */}
+      <div className="relative flex items-center justify-center mb-8" style={{ width: 200, height: 200 }}>
+        {/* Outer rotating rings */}
         {[1, 2, 3].map(i => (
-          <motion.div key={i} className="absolute rounded-full border"
-            style={{ width: 40 + i * 36, height: 40 + i * 36, borderColor: `${accent}${i === 1 ? "99" : i === 2 ? "55" : "22"}` }}
+          <motion.div key={i} className="absolute rounded-full"
+            style={{
+              width: 56 + i * 44, height: 56 + i * 44,
+              border: `1px solid ${accent}${i === 1 ? "50" : i === 2 ? "28" : "14"}`,
+              boxShadow: i === 1 ? `0 0 12px ${accent}18` : "none",
+            }}
             animate={{ rotate: i % 2 === 0 ? 360 : -360 }}
-            transition={{ duration: 3 + i, repeat: Infinity, ease: "linear" }}
+            transition={{ duration: 5 + i * 2, repeat: Infinity, ease: "linear" }}
           />
         ))}
-        <motion.div className="rounded-full flex items-center justify-center text-2xl font-black"
-          style={{ width: 72, height: 72, background: `radial-gradient(circle at 35% 35%, white, ${accent}, #003)`, boxShadow: `0 0 40px ${accent}` }}
-          animate={{ scale: [1, 1.06, 1] }}
-          transition={{ duration: 1.5, repeat: Infinity }}
+
+        {/* Liquid glass orb body */}
+        <motion.div
+          className="relative rounded-full flex items-center justify-center overflow-hidden"
+          style={{
+            width: 110, height: 110,
+            background: `radial-gradient(circle at 33% 28%, rgba(255,255,255,0.35) 0%, ${accent}cc 22%, ${accent}88 50%, #003040 75%, #000a10 100%)`,
+            boxShadow: `0 0 40px ${accent}88, 0 0 80px ${accent}40, inset 0 2px 0 rgba(255,255,255,0.5), inset 0 -1px 0 rgba(0,0,0,0.3)`,
+          }}
+          animate={{
+            boxShadow: [
+              `0 0 40px ${accent}88, 0 0 80px ${accent}40, inset 0 2px 0 rgba(255,255,255,0.5)`,
+              `0 0 60px ${accent}bb, 0 0 120px ${accent}55, inset 0 2px 0 rgba(255,255,255,0.6)`,
+              `0 0 40px ${accent}88, 0 0 80px ${accent}40, inset 0 2px 0 rgba(255,255,255,0.5)`,
+            ],
+            scale: [1, 1.04, 1],
+          }}
+          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
         >
-          <span style={{ color: "#020a0a", fontSize: 11, letterSpacing: 1 }}>{AI_NAME.slice(0, 1)}</span>
+          {/* Glass specular highlight */}
+          <div className="absolute rounded-full" style={{ width: 44, height: 28, top: 10, left: 14, background: "radial-gradient(ellipse, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0) 100%)", filter: "blur(4px)" }} />
+          {/* Scanning line */}
+          <motion.div className="absolute w-full" style={{ height: 1.5, background: `linear-gradient(90deg, transparent 0%, ${accent} 50%, transparent 100%)`, opacity: 0.7 }}
+            animate={{ top: ["8%", "92%", "8%"] }}
+            transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+          />
+          <span className="relative z-10 font-black tracking-widest" style={{ color: "rgba(0,0,0,0.75)", fontSize: 10, fontFamily: "'Orbitron', monospace" }}>
+            {AI_NAME.slice(0, 1)}
+          </span>
         </motion.div>
       </div>
 
-      <div className="w-72 space-y-1 mb-6">
+      {/* Liquid glass panel for boot lines */}
+      <motion.div
+        initial={{ opacity: 0, y: 16, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ delay: 0.2, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        className="w-76 mb-5 px-5 py-4 rounded-2xl space-y-1.5"
+        style={{
+          width: 300,
+          background: "rgba(0,255,247,0.04)",
+          backdropFilter: "blur(24px) saturate(180%)",
+          WebkitBackdropFilter: "blur(24px) saturate(180%)",
+          border: `1px solid ${accent}30`,
+          boxShadow: `0 0 24px ${accent}14, inset 0 1px 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(0,0,0,0.15)`,
+        }}
+      >
         {BOOT_LINES.slice(0, lineIdx + 1).map((line, i) => (
-          <motion.div key={i} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}
+          <motion.div key={i} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className="flex items-center gap-2 text-[10px]"
             style={{ color: i === lineIdx ? accent : `${accent}55`, fontFamily: "'Orbitron', monospace" }}
           >
-            <span style={{ color: i < lineIdx ? "#00ff44" : accent }}>{i < lineIdx ? "✓" : "►"}</span>
-            {line}
+            <motion.span
+              style={{ color: i < lineIdx ? "#00ff88" : accent, fontSize: 9 }}
+              animate={i === lineIdx ? { opacity: [0.5, 1, 0.5] } : {}}
+              transition={{ repeat: Infinity, duration: 1 }}
+            >
+              {i < lineIdx ? "✓" : "►"}
+            </motion.span>
+            <span>{line}</span>
             {i === lineIdx && (
-              <motion.span animate={{ opacity: [0, 1, 0] }} transition={{ repeat: Infinity, duration: 0.7 }}>▌</motion.span>
+              <motion.span animate={{ opacity: [0, 1, 0] }} transition={{ repeat: Infinity, duration: 0.55 }} style={{ fontSize: 12 }}>▌</motion.span>
             )}
           </motion.div>
         ))}
-      </div>
+      </motion.div>
 
-      <div className="w-72 h-1 rounded-full overflow-hidden" style={{ background: `${accent}22` }}>
-        <motion.div className="h-full rounded-full" style={{ background: accent, boxShadow: `0 0 8px ${accent}` }}
-          animate={{ width: `${progress}%` }} transition={{ duration: 0.3 }}
-        />
+      {/* Liquid glass progress bar */}
+      <div className="w-72">
+        <div className="relative h-1.5 rounded-full overflow-hidden"
+          style={{ background: `${accent}18`, boxShadow: `inset 0 1px 0 rgba(0,0,0,0.2)` }}>
+          <motion.div className="h-full rounded-full relative overflow-hidden"
+            style={{ background: `linear-gradient(90deg, ${accent}cc, ${accent}, rgba(255,255,255,0.9), ${accent})`, boxShadow: `0 0 10px ${accent}` }}
+            animate={{ width: `${progress}%` }} transition={{ duration: 0.35, ease: "easeOut" }}
+          >
+            <motion.div className="absolute inset-0" style={{ background: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.5) 50%, transparent 100%)" }}
+              animate={{ x: ["-100%", "200%"] }} transition={{ duration: 1.2, repeat: Infinity, ease: "linear" }}
+            />
+          </motion.div>
+        </div>
+        <div className="flex justify-between mt-1.5">
+          <span className="text-[9px]" style={{ color: `${accent}55` }}>BOOTING...</span>
+          <span className="text-[9px] font-bold" style={{ color: `${accent}88` }}>{Math.round(progress)}%</span>
+        </div>
       </div>
-      <div className="text-[9px] mt-2" style={{ color: `${accent}66` }}>{Math.round(progress)}%</div>
     </motion.div>
   );
 }
 
-/* ─── Glowing orb ────────────────────────────────────────── */
+/* ─── Glowing orb (liquid glass) ─────────────────────────── */
 export function GlowingOrb({ listening, thinking, accent }: { listening: boolean; thinking: boolean; accent: string }) {
+  const activeColor = listening ? "#ff4444" : accent;
   return (
     <div className="relative flex items-center justify-center" style={{ width: 180, height: 180 }}>
+      {/* Ambient glow blob */}
+      <motion.div className="absolute rounded-full pointer-events-none"
+        style={{ width: 160, height: 160, background: `radial-gradient(circle, ${activeColor}22 0%, transparent 70%)`, filter: "blur(18px)" }}
+        animate={{ scale: listening ? [1, 1.4, 1] : thinking ? [1, 1.18, 1] : [1, 1.06, 1], opacity: listening ? [0.7, 1, 0.7] : [0.5, 0.9, 0.5] }}
+        transition={{ duration: listening ? 0.38 : thinking ? 1.2 : 2.5, repeat: Infinity, ease: "easeInOut" }}
+      />
+
+      {/* Orbit rings */}
       {[1, 2, 3].map(i => (
-        <motion.div key={i} className="absolute rounded-full border"
-          style={{ width: 70 + i * 34, height: 70 + i * 34, borderColor: `${accent}${thinking ? "55" : "22"}`, borderStyle: "dashed" }}
+        <motion.div key={i} className="absolute rounded-full"
+          style={{
+            width: 64 + i * 30, height: 64 + i * 30,
+            border: `1px solid ${activeColor}${thinking ? (i === 1 ? "60" : i === 2 ? "35" : "18") : (i === 1 ? "38" : i === 2 ? "20" : "0e")}`,
+            boxShadow: i === 1 && thinking ? `0 0 8px ${activeColor}30` : "none",
+          }}
           animate={{ rotate: i % 2 === 0 ? 360 : -360 }}
-          transition={{ duration: 6 + i * 2, repeat: Infinity, ease: "linear" }}
+          transition={{ duration: (thinking ? 2.5 : 5) + i * 1.5, repeat: Infinity, ease: "linear" }}
         />
       ))}
-      <motion.div className="absolute rounded-full"
-        style={{ width: 120, height: 120, background: `radial-gradient(circle, ${listening ? "#ff444433" : `${accent}33`} 0%, transparent 70%)`, filter: "blur(10px)" }}
-        animate={{ scale: listening ? [1, 1.3, 1] : thinking ? [1, 1.12, 1] : [1, 1.04, 1] }}
-        transition={{ duration: listening ? 0.35 : 2, repeat: Infinity }}
-      />
-      <motion.div className="rounded-full relative overflow-hidden flex items-center justify-center"
-        style={{ width: 96, height: 96, background: `radial-gradient(circle at 33% 33%, white 0%, ${listening ? "#ff4444" : accent} 28%, #003f40 68%, #000 100%)`, boxShadow: `0 0 36px ${listening ? "#ff4444" : accent}, 0 0 72px ${listening ? "#ff444466" : `${accent}66`}` }}
-        animate={{ boxShadow: listening
-          ? [`0 0 36px #ff4444, 0 0 72px #ff444466`, `0 0 56px #ff4444, 0 0 100px #ff444499`, `0 0 36px #ff4444, 0 0 72px #ff444466`]
-          : [`0 0 36px ${accent}, 0 0 72px ${accent}66`, `0 0 52px ${accent}, 0 0 100px ${accent}99`, `0 0 36px ${accent}, 0 0 72px ${accent}66`],
-          scale: [1, 1.02, 1] }}
-        transition={{ duration: listening ? 0.4 : 2.5, repeat: Infinity }}
+
+      {/* Liquid glass orb body */}
+      <motion.div
+        className="relative rounded-full overflow-hidden flex items-center justify-center"
+        style={{
+          width: 96, height: 96,
+          background: `radial-gradient(circle at 34% 28%, rgba(255,255,255,0.42) 0%, ${activeColor}cc 20%, ${activeColor}77 48%, #002030 74%, #000810 100%)`,
+          boxShadow: `0 0 36px ${activeColor}99, 0 0 70px ${activeColor}44, inset 0 2px 0 rgba(255,255,255,0.55), inset 0 -1px 0 rgba(0,0,0,0.25)`,
+        }}
+        animate={{
+          boxShadow: listening
+            ? [`0 0 40px ${activeColor}cc, 0 0 80px ${activeColor}55, inset 0 2px 0 rgba(255,255,255,0.6)`, `0 0 60px ${activeColor}, 0 0 120px ${activeColor}77, inset 0 2px 0 rgba(255,255,255,0.7)`, `0 0 40px ${activeColor}cc, 0 0 80px ${activeColor}55, inset 0 2px 0 rgba(255,255,255,0.6)`]
+            : [`0 0 36px ${activeColor}99, 0 0 70px ${activeColor}44, inset 0 2px 0 rgba(255,255,255,0.55)`, `0 0 52px ${activeColor}bb, 0 0 100px ${activeColor}66, inset 0 2px 0 rgba(255,255,255,0.65)`, `0 0 36px ${activeColor}99, 0 0 70px ${activeColor}44, inset 0 2px 0 rgba(255,255,255,0.55)`],
+          scale: [1, 1.025, 1],
+        }}
+        transition={{ duration: listening ? 0.4 : 2.5, repeat: Infinity, ease: "easeInOut" }}
       >
-        <div className="absolute rounded-full" style={{ width: 32, height: 32, top: 12, left: 12, background: "rgba(255,255,255,0.4)", filter: "blur(8px)" }} />
+        {/* Glass specular highlight */}
+        <div className="absolute rounded-full pointer-events-none" style={{ width: 36, height: 22, top: 9, left: 13, background: "radial-gradient(ellipse, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0) 100%)", filter: "blur(3px)" }} />
+
+        {/* Thinking scan line */}
         {thinking && (
-          <motion.div className="absolute w-full" style={{ height: 2, background: `linear-gradient(90deg, transparent, ${accent}, transparent)` }}
-            animate={{ top: ["0%", "100%", "0%"] }}
-            transition={{ duration: 1.4, repeat: Infinity, ease: "linear" }}
+          <motion.div className="absolute w-full pointer-events-none" style={{ height: 1.5, background: `linear-gradient(90deg, transparent, ${accent}cc, transparent)`, opacity: 0.8 }}
+            animate={{ top: ["6%", "94%", "6%"] }}
+            transition={{ duration: 1.3, repeat: Infinity, ease: "easeInOut" }}
           />
         )}
-        <span className="relative z-10 text-[7px] font-black tracking-widest" style={{ color: "rgba(0,0,0,0.7)", fontFamily: "'Orbitron', monospace" }}>
-          {listening ? "REC" : AI_NAME.toUpperCase()}
+
+        {/* Liquid ripple for listening */}
+        {listening && (
+          <motion.div className="absolute inset-0 rounded-full pointer-events-none"
+            style={{ border: "2px solid rgba(255,68,68,0.5)" }}
+            animate={{ scale: [1, 1.6], opacity: [0.7, 0] }}
+            transition={{ duration: 0.7, repeat: Infinity, ease: "easeOut" }}
+          />
+        )}
+
+        <span className="relative z-10 font-black tracking-widest" style={{ color: "rgba(0,0,0,0.72)", fontSize: 7, fontFamily: "'Orbitron', monospace" }}>
+          {listening ? "REC" : thinking ? "···" : AI_NAME.toUpperCase()}
         </span>
       </motion.div>
     </div>
@@ -359,7 +461,10 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
               const d = JSON.parse(line.slice(6));
               if (d.content) aiResponse += d.content;
               if (d.sources?.length) sources = d.sources;
-            } catch {}
+              if (d.error) throw new Error(d.error);
+            } catch (parseErr: any) {
+              if (parseErr?.message && !parseErr.message.includes("JSON")) throw parseErr;
+            }
           }
         }
         if (buffer.startsWith("data: ")) {
@@ -367,11 +472,12 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
             const d = JSON.parse(buffer.slice(6));
             if (d.content) aiResponse += d.content;
             if (d.sources?.length) sources = d.sources;
+            if (d.error) throw new Error(d.error);
           } catch {}
         }
       }
 
-      const finalReply = aiResponse.trim() || `${AI_NAME} systems nominal. Query acknowledged.`;
+      const finalReply = aiResponse.trim() || `${AI_NAME} is ready. How may I assist you?`;
       setMessages(prev => [...prev, { role: "ai", text: finalReply, sources }]);
       speak(finalReply.slice(0, 280));
     } catch (err: any) {
@@ -506,17 +612,31 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
 
         <AnimatePresence>
           {thinking && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="flex items-center gap-2" style={{ color: `${hud}88`, fontSize: 10 }}>
-              <span style={{ fontSize: 8, opacity: 0.4 }}>SYS</span>
-              <span>{AI_NAME} processing</span>
-              {[0, 1, 2].map(i => (
-                <motion.span key={i}
-                  style={{ width: 4, height: 4, borderRadius: "50%", background: hud, display: "inline-block" }}
-                  animate={{ opacity: [0.2, 1, 0.2], y: [0, -4, 0] }}
-                  transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.2 }}
-                />
-              ))}
+            <motion.div
+              initial={{ opacity: 0, y: 8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.97 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className="flex items-center gap-3 px-4 py-2.5 rounded-xl self-start"
+              style={{
+                background: `rgba(0,255,247,0.05)`,
+                backdropFilter: "blur(20px) saturate(160%)",
+                WebkitBackdropFilter: "blur(20px) saturate(160%)",
+                border: `1px solid ${hud}28`,
+                boxShadow: `0 0 16px ${hud}14, inset 0 1px 0 rgba(255,255,255,0.1)`,
+              }}
+            >
+              <span style={{ fontSize: 7, color: `${hud}55`, fontFamily: "'Orbitron', monospace", letterSpacing: 2 }}>SYS</span>
+              <span style={{ fontSize: 10, color: `${hud}99`, fontFamily: "'Orbitron', monospace", letterSpacing: 1 }}>{AI_NAME} PROCESSING</span>
+              <div className="flex items-center gap-1">
+                {[0, 1, 2].map(i => (
+                  <motion.span key={i}
+                    style={{ width: 5, height: 5, borderRadius: "50%", background: hud, display: "inline-block", boxShadow: `0 0 6px ${hud}` }}
+                    animate={{ opacity: [0.15, 1, 0.15], scale: [0.7, 1.1, 0.7], y: [0, -3, 0] }}
+                    transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.22, ease: "easeInOut" }}
+                  />
+                ))}
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
