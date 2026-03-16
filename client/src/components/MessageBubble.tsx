@@ -5,6 +5,7 @@ import { type Message } from "@shared/schema";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { Brain, Code, Eye, Search, FileText, Copy, Check, Cpu, Globe, ExternalLink } from "lucide-react";
+import { extractOpenTags, getLaunchUrl, type ResolvedApp } from "@/lib/urlResolver";
 
 interface MessageBubbleProps {
   message: Partial<Message>;
@@ -27,6 +28,53 @@ function formatTime(date?: string | Date | null) {
 
 function getDomain(url: string) {
   try { return new URL(url).hostname.replace("www.", ""); } catch { return url; }
+}
+
+function AppLaunchCards({ apps }: { apps: ResolvedApp[] }) {
+  if (!apps.length) return null;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      className="mt-3 pt-3 flex flex-col gap-2"
+      style={{ borderTop: "1px solid rgba(255,255,255,0.08)" }}
+    >
+      <div className="flex items-center gap-1.5 mb-1">
+        <ExternalLink className="w-3 h-3 text-cyan-400/70" />
+        <span className="text-[10px] font-semibold text-white/35 tracking-widest uppercase">
+          {apps.length === 1 ? "Open" : "Open Apps"}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {apps.map((app, i) => (
+          <motion.a
+            key={i}
+            href={getLaunchUrl(app)}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid={`app-launch-${app.name.toLowerCase().replace(/\s+/g, "-")}-${i}`}
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: i * 0.06, duration: 0.25 }}
+            className="flex items-center gap-2 px-3 py-2 rounded-xl text-[12px] font-semibold transition-all hover:scale-105 hover:brightness-125 group"
+            style={{
+              background: `${app.color}18`,
+              border: `1px solid ${app.color}44`,
+              color: app.color === "#000000" || app.color === "#010101" ? "#e0e0e0" : app.color,
+              boxShadow: `0 0 12px ${app.color}18`,
+            }}
+          >
+            <span className="text-[16px] leading-none">{app.icon}</span>
+            <span>{app.name}</span>
+            <ExternalLink
+              className="w-3 h-3 opacity-0 group-hover:opacity-70 transition-opacity flex-shrink-0"
+            />
+          </motion.a>
+        ))}
+      </div>
+    </motion.div>
+  );
 }
 
 function SourceCards({ sources }: { sources: string[] }) {
@@ -97,6 +145,10 @@ export function MessageBubble({ message, streamingSources }: MessageBubbleProps)
     try { sources = JSON.parse((message as any).webSources); } catch {}
   }
 
+  // Extract [OPEN:...] tags from message content
+  const { cleanText, apps } = extractOpenTags(message.content || "");
+  const displayContent = apps.length > 0 ? cleanText : (message.content || "");
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 12, scale: 0.98 }}
@@ -159,9 +211,14 @@ export function MessageBubble({ message, streamingSources }: MessageBubbleProps)
             isUser && "text-white/95"
           )}>
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {message.content || ""}
+              {displayContent}
             </ReactMarkdown>
           </div>
+
+          {/* App launch cards — shown when JARVIS opens apps/websites */}
+          {!isUser && apps.length > 0 && (
+            <AppLaunchCards apps={apps} />
+          )}
 
           {/* Source cards — inside bubble, below content */}
           {!isUser && sources.length > 0 && (
