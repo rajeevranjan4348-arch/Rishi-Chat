@@ -338,13 +338,13 @@ export default function AppShell() {
         </div>
 
         {/* Right side */}
-        <div className="ml-auto flex items-center gap-2">
-          {/* New Chat button — always visible */}
+        <div className="ml-auto flex items-center gap-1.5">
+          {/* New Chat button — desktop only */}
           <motion.button
             onClick={handleNewChat}
             whileTap={{ scale: 0.95 }}
             disabled={createMutation.isPending}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-all hover:-translate-y-0.5 disabled:opacity-60"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-all hover:-translate-y-0.5 disabled:opacity-60"
             style={{
               background: `${accent}14`,
               border: `1px solid ${accent}40`,
@@ -356,7 +356,18 @@ export default function AppShell() {
               ? <motion.div animate={{ rotate: 360 }} transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }} className="w-3.5 h-3.5 rounded-full" style={{ border: `2px solid ${accent}40`, borderTopColor: accent }} />
               : <PenSquare size={13} />
             }
-            <span className="hidden sm:inline">New Chat</span>
+            New Chat
+          </motion.button>
+
+          {/* New chat icon — mobile only */}
+          <motion.button
+            onClick={handleNewChat}
+            whileTap={{ scale: 0.92 }}
+            disabled={createMutation.isPending}
+            className="sm:hidden p-1.5 rounded-xl transition-all"
+            style={{ background: `${accent}14`, border: `1px solid ${accent}40`, color: accent }}
+          >
+            <PenSquare size={15} />
           </motion.button>
 
           {/* Model badge — desktop only */}

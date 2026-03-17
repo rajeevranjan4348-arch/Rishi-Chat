@@ -387,24 +387,28 @@ function BootScreen({ onDone, accent }: { onDone: () => void; accent: string }) 
 }
 
 /* ─── Glowing orb (liquid glass) ─────────────────────────── */
-export function GlowingOrb({ listening, thinking, accent }: { listening: boolean; thinking: boolean; accent: string }) {
+export function GlowingOrb({ listening, thinking, accent, containerSize = 160, orbSize = 88 }: { listening: boolean; thinking: boolean; accent: string; containerSize?: number; orbSize?: number }) {
   const activeColor = listening ? "#ff4444" : accent;
+  const glowSize = containerSize - 20;
+  const ring1 = orbSize + 12, ring2 = orbSize + 30, ring3 = orbSize + 48;
+  const highlightW = Math.round(orbSize * 0.38), highlightH = Math.round(orbSize * 0.23);
+  const highlightTop = Math.round(orbSize * 0.09), highlightLeft = Math.round(orbSize * 0.14);
   return (
-    <div className="relative flex items-center justify-center" style={{ width: 180, height: 180 }}>
+    <div className="relative flex items-center justify-center" style={{ width: containerSize, height: containerSize }}>
       {/* Ambient glow blob */}
       <motion.div className="absolute rounded-full pointer-events-none"
-        style={{ width: 160, height: 160, background: `radial-gradient(circle, ${activeColor}22 0%, transparent 70%)`, filter: "blur(18px)" }}
+        style={{ width: glowSize, height: glowSize, background: `radial-gradient(circle, ${activeColor}22 0%, transparent 70%)`, filter: "blur(18px)" }}
         animate={{ scale: listening ? [1, 1.4, 1] : thinking ? [1, 1.18, 1] : [1, 1.06, 1], opacity: listening ? [0.7, 1, 0.7] : [0.5, 0.9, 0.5] }}
         transition={{ duration: listening ? 0.38 : thinking ? 1.2 : 2.5, repeat: Infinity, ease: "easeInOut" }}
       />
 
       {/* Orbit rings */}
-      {[1, 2, 3].map(i => (
+      {[ring1, ring2, ring3].map((sz, i) => (
         <motion.div key={i} className="absolute rounded-full"
           style={{
-            width: 64 + i * 30, height: 64 + i * 30,
-            border: `1px solid ${activeColor}${thinking ? (i === 1 ? "60" : i === 2 ? "35" : "18") : (i === 1 ? "38" : i === 2 ? "20" : "0e")}`,
-            boxShadow: i === 1 && thinking ? `0 0 8px ${activeColor}30` : "none",
+            width: sz, height: sz,
+            border: `1px solid ${activeColor}${thinking ? (i === 0 ? "60" : i === 1 ? "35" : "18") : (i === 0 ? "38" : i === 1 ? "20" : "0e")}`,
+            boxShadow: i === 0 && thinking ? `0 0 8px ${activeColor}30` : "none",
           }}
           animate={{ rotate: i % 2 === 0 ? 360 : -360 }}
           transition={{ duration: (thinking ? 2.5 : 5) + i * 1.5, repeat: Infinity, ease: "linear" }}
@@ -415,7 +419,7 @@ export function GlowingOrb({ listening, thinking, accent }: { listening: boolean
       <motion.div
         className="relative rounded-full overflow-hidden flex items-center justify-center"
         style={{
-          width: 96, height: 96,
+          width: orbSize, height: orbSize,
           background: `radial-gradient(circle at 34% 28%, rgba(255,255,255,0.42) 0%, ${activeColor}cc 20%, ${activeColor}77 48%, #002030 74%, #000810 100%)`,
           boxShadow: `0 0 36px ${activeColor}99, 0 0 70px ${activeColor}44, inset 0 2px 0 rgba(255,255,255,0.55), inset 0 -1px 0 rgba(0,0,0,0.25)`,
         }}
@@ -428,7 +432,7 @@ export function GlowingOrb({ listening, thinking, accent }: { listening: boolean
         transition={{ duration: listening ? 0.4 : 2.5, repeat: Infinity, ease: "easeInOut" }}
       >
         {/* Glass specular highlight */}
-        <div className="absolute rounded-full pointer-events-none" style={{ width: 36, height: 22, top: 9, left: 13, background: "radial-gradient(ellipse, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0) 100%)", filter: "blur(3px)" }} />
+        <div className="absolute rounded-full pointer-events-none" style={{ width: highlightW, height: highlightH, top: highlightTop, left: highlightLeft, background: "radial-gradient(ellipse, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0) 100%)", filter: "blur(3px)" }} />
 
         {/* Thinking scan line */}
         {thinking && (
@@ -447,7 +451,7 @@ export function GlowingOrb({ listening, thinking, accent }: { listening: boolean
           />
         )}
 
-        <span className="relative z-10 font-black tracking-widest" style={{ color: "rgba(0,0,0,0.72)", fontSize: 7, fontFamily: "'Orbitron', monospace" }}>
+        <span className="relative z-10 font-black tracking-widest" style={{ color: "rgba(0,0,0,0.72)", fontSize: Math.round(orbSize * 0.075), fontFamily: "'Orbitron', monospace" }}>
           {listening ? "REC" : thinking ? "···" : AI_NAME.toUpperCase()}
         </span>
       </motion.div>
@@ -489,6 +493,7 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
   const [ttsEnabled, setTtsEnabled] = useState(true);
   const [persona, setPersona] = useState("Witty");
   const [aiModel, setAiModel] = useState<AIModel>("gpt");
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 640);
   const [thinking, setThinking] = useState(false);
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [clock, setClock] = useState(new Date());
@@ -555,6 +560,12 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
       await startRecording();
     }
   }, [isRecording, isTranscribing, thinking, startRecording, stopRecording, resetRecording]);
+
+  useEffect(() => {
+    const h = () => setIsMobile(window.innerWidth < 640);
+    window.addEventListener("resize", h);
+    return () => window.removeEventListener("resize", h);
+  }, []);
 
   useEffect(() => { const t = setInterval(() => setClock(new Date()), 1000); return () => clearInterval(t); }, []);
 
@@ -765,44 +776,44 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
       </AnimatePresence>
 
       {/* ── HUD panels ── */}
-      <div className="flex gap-2 px-3 pt-3 pb-1 flex-shrink-0">
+      <div className={`flex ${isMobile ? "gap-1.5 px-2 pt-2 pb-0.5" : "gap-2 px-3 pt-3 pb-1"} flex-shrink-0`}>
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}
-          className="flex-1 rounded-xl p-3 border"
+          className={`flex-1 rounded-xl ${isMobile ? "p-2" : "p-3"} border min-w-0`}
           style={{ background: "rgba(0,255,247,0.05)", borderColor: hud, boxShadow: `0 0 10px ${hud}44, inset 0 0 6px ${hud}11` }}>
-          <div className="text-[9px] opacity-50 tracking-widest mb-1">SYSTEM</div>
-          <div className="text-sm font-bold tabular-nums" style={{ textShadow: `0 0 10px ${hud}` }}>{pad(clock.getHours())}:{pad(clock.getMinutes())}:{pad(clock.getSeconds())}</div>
-          <div className="text-[9px] opacity-40 mt-0.5">IND TIME</div>
-          <div className="text-[10px] mt-1">AI: <span style={{ color: "#00ff44" }}>ONLINE</span></div>
-          <div className="text-[9px] opacity-40 mt-0.5">🌐 EN</div>
+          <div className="text-[8px] opacity-50 tracking-widest mb-0.5">SYSTEM</div>
+          <div className={`${isMobile ? "text-xs" : "text-sm"} font-bold tabular-nums`} style={{ textShadow: `0 0 10px ${hud}` }}>{pad(clock.getHours())}:{pad(clock.getMinutes())}:{pad(clock.getSeconds())}</div>
+          <div className="text-[8px] opacity-40 mt-0.5">IND TIME</div>
+          <div className={`${isMobile ? "text-[9px]" : "text-[10px]"} mt-0.5`}>AI: <span style={{ color: "#00ff44" }}>ONLINE</span></div>
+          <div className="text-[8px] opacity-40 mt-0.5">🌐 EN</div>
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
-          className="flex-1 rounded-xl p-3 border"
+          className={`flex-1 rounded-xl ${isMobile ? "p-2" : "p-3"} border min-w-0`}
           style={{ background: "rgba(0,255,247,0.05)", borderColor: hud, boxShadow: `0 0 10px ${hud}44, inset 0 0 6px ${hud}11` }}>
-          <div className="text-[9px] opacity-50 tracking-widest mb-1">WTH (LIVE)</div>
+          <div className="text-[8px] opacity-50 tracking-widest mb-0.5">WTH (LIVE)</div>
           {weather ? (<>
             <div className="flex items-center gap-1">
-              <span className="text-base">{weatherIcon(weather.weathercode)}</span>
-              <span className="text-sm font-bold" style={{ textShadow: `0 0 10px ${hud}` }}>{weather.temperature}°C</span>
+              <span className={isMobile ? "text-sm" : "text-base"}>{weatherIcon(weather.weathercode)}</span>
+              <span className={`${isMobile ? "text-xs" : "text-sm"} font-bold`} style={{ textShadow: `0 0 10px ${hud}` }}>{weather.temperature}°C</span>
             </div>
-            <div className="text-[10px] opacity-60 mt-0.5">{weatherDesc(weather.weathercode)}</div>
-            <div className="text-[9px] opacity-40 mt-0.5">💨 {weather.windspeed} km/h</div>
+            <div className="text-[8px] opacity-60 mt-0.5">{weatherDesc(weather.weathercode)}</div>
+            <div className="text-[8px] opacity-40 mt-0.5">💨 {weather.windspeed} km/h</div>
           </>) : (
             <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1 }}>
-              <div className="text-[10px] opacity-50 mt-2">SCANNING...</div>
+              <div className="text-[9px] opacity-50 mt-1">SCANNING...</div>
             </motion.div>
           )}
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-          className="flex-1 rounded-xl p-3 border"
+          className={`flex-1 rounded-xl ${isMobile ? "p-2" : "p-3"} border min-w-0`}
           style={{ background: "rgba(0,255,247,0.05)", borderColor: hud, boxShadow: `0 0 10px ${hud}44, inset 0 0 6px ${hud}11` }}>
-          <div className="text-[9px] opacity-50 tracking-widest mb-1">PERSONA</div>
+          <div className="text-[8px] opacity-50 tracking-widest mb-0.5">PERSONA</div>
           {PERSONAS.slice(0, 3).map(p => (
             <div key={p} onClick={() => setPersona(p)}
               className="flex items-center justify-between cursor-pointer px-1 py-0.5 rounded"
-              style={{ fontSize: 10, color: persona === p ? hud : `${hud}55`, fontWeight: persona === p ? 700 : 400, background: persona === p ? `${hud}15` : "transparent" }}>
-              {p}{persona === p && <span style={{ fontSize: 8 }}>◀</span>}
+              style={{ fontSize: isMobile ? 9 : 10, color: persona === p ? hud : `${hud}55`, fontWeight: persona === p ? 700 : 400, background: persona === p ? `${hud}15` : "transparent" }}>
+              {p}{persona === p && <span style={{ fontSize: 7 }}>◀</span>}
             </div>
           ))}
         </motion.div>
@@ -831,41 +842,47 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
 
       {/* ── AI model selector ── */}
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}
-        className="flex items-center gap-2 px-3 pb-2">
-        <span className="text-[9px] opacity-40 tracking-widest flex-shrink-0">MODEL:</span>
-        <div className="flex gap-1.5 flex-1 min-w-0">
+        className={`flex items-center gap-1.5 ${isMobile ? "px-2 pb-1.5" : "px-3 pb-2"}`}>
+        <span className="text-[8px] opacity-40 tracking-widest flex-shrink-0">MODEL:</span>
+        <div className="flex gap-1 flex-1 min-w-0">
           {AI_MODELS.map(m => (
             <button key={m.id} onClick={() => setAiModel(m.id)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold tracking-wide transition-all"
+              className={`flex items-center gap-1 ${isMobile ? "px-2 py-1 text-[8px]" : "px-2.5 py-1.5 text-[10px]"} rounded-lg font-bold tracking-wide transition-all flex-1 justify-center`}
               style={{ background: aiModel === m.id ? `${m.color}25` : "rgba(255,255,255,0.04)", border: `1px solid ${aiModel === m.id ? m.color : "rgba(255,255,255,0.1)"}`, color: aiModel === m.id ? m.color : "rgba(255,255,255,0.35)", boxShadow: aiModel === m.id ? `0 0 10px ${m.color}44` : "none" }}>
-              {aiModel === m.id && <motion.span animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.2, repeat: Infinity }} style={{ width: 6, height: 6, borderRadius: "50%", background: m.color, display: "inline-block", flexShrink: 0 }} />}
+              {aiModel === m.id && <motion.span animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.2, repeat: Infinity }} style={{ width: 5, height: 5, borderRadius: "50%", background: m.color, display: "inline-block", flexShrink: 0 }} />}
               {m.badge}
             </button>
           ))}
         </div>
-        <div className="flex-shrink-0 flex items-center gap-1.5">
+        <div className="flex-shrink-0 flex items-center gap-1">
           <motion.button onClick={() => setAppsOpen(true)} whileTap={{ scale: 0.92 }}
             data-testid="button-open-apps"
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-bold tracking-wide transition-all"
+            className={`flex items-center gap-0.5 ${isMobile ? "px-1.5 py-1" : "px-2.5 py-1"} rounded-lg text-[8px] font-bold tracking-wide transition-all`}
             style={{ background: `${hud}15`, border: `1px solid ${hud}35`, color: hud, boxShadow: `0 0 10px ${hud}20` }}>
-            <LayoutGrid size={10} /> APPS
+            <LayoutGrid size={9} /> {!isMobile && "APPS"}
           </motion.button>
           <motion.button onClick={() => setDashboardOpen(true)} whileTap={{ scale: 0.92 }}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-bold tracking-wide transition-all"
+            className={`flex items-center gap-0.5 ${isMobile ? "px-1.5 py-1" : "px-2.5 py-1"} rounded-lg text-[8px] font-bold tracking-wide transition-all`}
             style={{ background: `${hud}15`, border: `1px solid ${hud}35`, color: hud, boxShadow: `0 0 10px ${hud}20` }}>
-            <LayoutDashboard size={10} /> HUD
+            <LayoutDashboard size={9} /> {!isMobile && "HUD"}
           </motion.button>
         </div>
       </motion.div>
 
       {/* ── Glowing orb ── */}
       <div className="flex justify-center flex-shrink-0 pb-1">
-        <GlowingOrb listening={isRecording} thinking={thinking} accent={hud} />
+        <GlowingOrb
+          listening={isRecording}
+          thinking={thinking}
+          accent={hud}
+          containerSize={isMobile ? 130 : 160}
+          orbSize={isMobile ? 72 : 88}
+        />
       </div>
 
       {/* ── Chat box ── */}
       <div ref={chatboxRef}
-        className="flex-1 mx-3 mb-2 rounded-xl border overflow-y-auto custom-scrollbar p-3 space-y-3"
+        className={`flex-1 ${isMobile ? "mx-2 mb-1.5" : "mx-3 mb-2"} rounded-xl border overflow-y-auto custom-scrollbar ${isMobile ? "p-2 space-y-2" : "p-3 space-y-3"}`}
         style={{ background: "rgba(0,255,247,0.02)", borderColor: `${hud}44`, boxShadow: `0 0 10px ${hud}22`, minHeight: 0 }}>
 
         {messages.length === 0 && (
@@ -1018,14 +1035,14 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
       </AnimatePresence>
 
       {/* ── Input bar ── */}
-      <div className="flex gap-2 px-3 pb-3 flex-shrink-0">
+      <div className={`flex gap-1.5 ${isMobile ? "px-2 pb-2.5" : "px-3 pb-3"} flex-shrink-0`}>
 
         {/* Mic button — click to start, click again to stop & transcribe */}
         <motion.button
           onClick={handleMicClick}
           disabled={isTranscribing || thinking}
           whileTap={{ scale: 0.92 }}
-          className="p-2.5 rounded-xl border transition-all flex-shrink-0 relative"
+          className={`${isMobile ? "p-2" : "p-2.5"} rounded-xl border transition-all flex-shrink-0 relative`}
           style={{
             background: isRecording ? "rgba(255,68,68,0.2)" : `${hud}15`,
             borderColor: isRecording ? "#ff4444" : hud,
@@ -1070,9 +1087,9 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
 
         {/* File attach */}
         <button onClick={() => fileInputRef.current?.click()}
-          className="p-2.5 rounded-xl border transition-all flex-shrink-0"
+          className={`${isMobile ? "p-2" : "p-2.5"} rounded-xl border transition-all flex-shrink-0`}
           style={{ background: `${hud}11`, borderColor: `${hud}55`, color: `${hud}88` }}>
-          <Image size={18} />
+          <Image size={isMobile ? 16 : 18} />
         </button>
         <input ref={fileInputRef} type="file" accept="image/*,video/*,.pdf,.txt,.doc,.docx" className="hidden" onChange={handleFileSelect} />
 
@@ -1082,31 +1099,31 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
             onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(input, mediaPreview || undefined); } }}
             placeholder={`Message ${AI_NAME}...`}
             disabled={thinking}
-            className="flex-1 px-3 py-2.5 rounded-xl border outline-none text-[12px] min-w-0"
+            className={`flex-1 ${isMobile ? "px-2 py-2 text-[11px]" : "px-3 py-2.5 text-[12px]"} rounded-xl border outline-none min-w-0`}
             style={{ background: "#001919", borderColor: hud, color: hud, fontFamily: "'Orbitron', monospace", boxShadow: `inset 0 0 8px ${hud}11`, caretColor: hud }}
           />
         ) : (
-          <div className="flex-1 flex items-center justify-center rounded-xl border text-[9px] tracking-widest"
+          <div className="flex-1 flex items-center justify-center rounded-xl border text-[8px] tracking-widest"
             style={{ background: "#001919", borderColor: isTranscribing ? "rgba(168,85,247,0.5)" : "rgba(255,68,68,0.5)", color: isTranscribing ? "#a855f7" : "#ff6666" }}>
-            {isTranscribing ? "PROCESSING SPEECH..." : "VOICE INPUT ACTIVE"}
+            {isTranscribing ? "PROCESSING..." : "VOICE ACTIVE"}
           </div>
         )}
 
         {/* Send */}
         <button onClick={() => sendMessage(input, mediaPreview || undefined)}
           disabled={thinking || isRecording || isTranscribing || (!input.trim() && !mediaPreview)}
-          className="p-2.5 rounded-xl border transition-all flex-shrink-0"
+          className={`${isMobile ? "p-2" : "p-2.5"} rounded-xl border transition-all flex-shrink-0`}
           style={{ background: thinking ? `${hud}08` : `${hud}22`, borderColor: hud, color: hud, boxShadow: `0 0 6px ${hud}33` }}>
           {thinking
-            ? <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }}><Search size={18} /></motion.div>
-            : <Send size={18} />}
+            ? <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }}><Search size={isMobile ? 16 : 18} /></motion.div>
+            : <Send size={isMobile ? 16 : 18} />}
         </button>
 
         {/* TTS toggle */}
         <button onClick={() => { if (ttsEnabled) stopAudio(); setTtsEnabled(!ttsEnabled); }}
-          className="p-2.5 rounded-xl border transition-all flex-shrink-0"
+          className={`${isMobile ? "p-2" : "p-2.5"} rounded-xl border transition-all flex-shrink-0`}
           style={{ background: `${hud}11`, borderColor: ttsEnabled ? hud : `${hud}33`, color: ttsEnabled ? hud : `${hud}33` }}>
-          {ttsEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          {ttsEnabled ? <Volume2 size={isMobile ? 16 : 18} /> : <VolumeX size={isMobile ? 16 : 18} />}
         </button>
       </div>
 
