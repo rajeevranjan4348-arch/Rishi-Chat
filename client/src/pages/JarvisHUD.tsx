@@ -767,42 +767,42 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
       {/* ── HUD panels ── */}
       <div className="flex gap-2 px-3 pt-3 pb-1 flex-shrink-0">
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}
-          className="flex-1 rounded-xl p-2.5 border"
+          className="flex-1 rounded-xl p-3 border"
           style={{ background: "rgba(0,255,247,0.05)", borderColor: hud, boxShadow: `0 0 10px ${hud}44, inset 0 0 6px ${hud}11` }}>
-          <div className="text-[8px] opacity-50 tracking-widest mb-0.5">SYSTEM</div>
-          <div className="text-xs font-bold" style={{ textShadow: `0 0 10px ${hud}` }}>{pad(clock.getHours())}:{pad(clock.getMinutes())}:{pad(clock.getSeconds())}</div>
-          <div className="text-[8px] opacity-40">IND TIME</div>
-          <div className="text-[9px] mt-0.5">AI: <span style={{ color: "#00ff44" }}>ONLINE</span></div>
-          <div className="text-[8px] opacity-40">🌐 EN</div>
+          <div className="text-[9px] opacity-50 tracking-widest mb-1">SYSTEM</div>
+          <div className="text-sm font-bold tabular-nums" style={{ textShadow: `0 0 10px ${hud}` }}>{pad(clock.getHours())}:{pad(clock.getMinutes())}:{pad(clock.getSeconds())}</div>
+          <div className="text-[9px] opacity-40 mt-0.5">IND TIME</div>
+          <div className="text-[10px] mt-1">AI: <span style={{ color: "#00ff44" }}>ONLINE</span></div>
+          <div className="text-[9px] opacity-40 mt-0.5">🌐 EN</div>
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
-          className="flex-1 rounded-xl p-2.5 border"
+          className="flex-1 rounded-xl p-3 border"
           style={{ background: "rgba(0,255,247,0.05)", borderColor: hud, boxShadow: `0 0 10px ${hud}44, inset 0 0 6px ${hud}11` }}>
-          <div className="text-[8px] opacity-50 tracking-widest mb-0.5">WTH (LIVE)</div>
+          <div className="text-[9px] opacity-50 tracking-widest mb-1">WTH (LIVE)</div>
           {weather ? (<>
             <div className="flex items-center gap-1">
-              <span>{weatherIcon(weather.weathercode)}</span>
-              <span className="text-xs font-bold" style={{ textShadow: `0 0 10px ${hud}` }}>{weather.temperature}°C</span>
+              <span className="text-base">{weatherIcon(weather.weathercode)}</span>
+              <span className="text-sm font-bold" style={{ textShadow: `0 0 10px ${hud}` }}>{weather.temperature}°C</span>
             </div>
-            <div className="text-[8px] opacity-60">{weatherDesc(weather.weathercode)}</div>
-            <div className="text-[8px] opacity-40">💨 {weather.windspeed} km/h</div>
+            <div className="text-[10px] opacity-60 mt-0.5">{weatherDesc(weather.weathercode)}</div>
+            <div className="text-[9px] opacity-40 mt-0.5">💨 {weather.windspeed} km/h</div>
           </>) : (
             <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1 }}>
-              <div className="text-[9px] opacity-50">SCANNING...</div>
+              <div className="text-[10px] opacity-50 mt-2">SCANNING...</div>
             </motion.div>
           )}
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-          className="flex-1 rounded-xl p-2.5 border"
+          className="flex-1 rounded-xl p-3 border"
           style={{ background: "rgba(0,255,247,0.05)", borderColor: hud, boxShadow: `0 0 10px ${hud}44, inset 0 0 6px ${hud}11` }}>
-          <div className="text-[8px] opacity-50 tracking-widest mb-0.5">PERSONA</div>
+          <div className="text-[9px] opacity-50 tracking-widest mb-1">PERSONA</div>
           {PERSONAS.slice(0, 3).map(p => (
             <div key={p} onClick={() => setPersona(p)}
-              className="flex items-center justify-between cursor-pointer px-1 rounded"
-              style={{ fontSize: 9, color: persona === p ? hud : `${hud}55`, fontWeight: persona === p ? 700 : 400, background: persona === p ? `${hud}15` : "transparent" }}>
-              {p}{persona === p && <span style={{ fontSize: 7 }}>◀</span>}
+              className="flex items-center justify-between cursor-pointer px-1 py-0.5 rounded"
+              style={{ fontSize: 10, color: persona === p ? hud : `${hud}55`, fontWeight: persona === p ? 700 : 400, background: persona === p ? `${hud}15` : "transparent" }}>
+              {p}{persona === p && <span style={{ fontSize: 8 }}>◀</span>}
             </div>
           ))}
         </motion.div>
@@ -831,19 +831,19 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
 
       {/* ── AI model selector ── */}
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}
-        className="flex items-center gap-2 px-3 pb-1">
-        <span className="text-[8px] opacity-40 tracking-widest">MODEL:</span>
-        <div className="flex gap-1.5">
+        className="flex items-center gap-2 px-3 pb-2">
+        <span className="text-[9px] opacity-40 tracking-widest flex-shrink-0">MODEL:</span>
+        <div className="flex gap-1.5 flex-1 min-w-0">
           {AI_MODELS.map(m => (
             <button key={m.id} onClick={() => setAiModel(m.id)}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-bold tracking-wide transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold tracking-wide transition-all"
               style={{ background: aiModel === m.id ? `${m.color}25` : "rgba(255,255,255,0.04)", border: `1px solid ${aiModel === m.id ? m.color : "rgba(255,255,255,0.1)"}`, color: aiModel === m.id ? m.color : "rgba(255,255,255,0.35)", boxShadow: aiModel === m.id ? `0 0 10px ${m.color}44` : "none" }}>
-              {aiModel === m.id && <motion.span animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.2, repeat: Infinity }} style={{ width: 5, height: 5, borderRadius: "50%", background: m.color, display: "inline-block" }} />}
+              {aiModel === m.id && <motion.span animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.2, repeat: Infinity }} style={{ width: 6, height: 6, borderRadius: "50%", background: m.color, display: "inline-block", flexShrink: 0 }} />}
               {m.badge}
             </button>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="flex-shrink-0 flex items-center gap-1.5">
           <motion.button onClick={() => setAppsOpen(true)} whileTap={{ scale: 0.92 }}
             data-testid="button-open-apps"
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-bold tracking-wide transition-all"
@@ -870,8 +870,14 @@ export default function JarvisHUD({ conversationId }: { conversationId: number }
 
         {messages.length === 0 && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-            className="text-center py-4" style={{ color: `${hud}55`, fontSize: 10, letterSpacing: 2 }}>
-            {AI_NAME.toUpperCase()} SYSTEMS FULLY OPERATIONAL<br />HOW MAY I ASSIST YOU TODAY?
+            className="flex flex-col items-center justify-center h-full py-8 text-center"
+            style={{ color: `${hud}55`, letterSpacing: 2 }}>
+            <div className="text-[11px] font-bold leading-relaxed" style={{ textShadow: `0 0 12px ${hud}44` }}>
+              {AI_NAME.toUpperCase()} SYSTEMS FULLY OPERATIONAL
+            </div>
+            <div className="text-[11px] mt-1" style={{ opacity: 0.7 }}>
+              HOW MAY I ASSIST YOU TODAY?
+            </div>
           </motion.div>
         )}
 

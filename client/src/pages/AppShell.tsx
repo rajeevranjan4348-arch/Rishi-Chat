@@ -359,7 +359,7 @@ export default function AppShell() {
             <span className="hidden sm:inline">New Chat</span>
           </motion.button>
 
-          {/* Model badge */}
+          {/* Model badge — desktop only */}
           <div
             className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full liquid-pill text-[11px] font-semibold"
             style={{ color: viewColor, border: `1px solid ${viewColor}35` }}
@@ -368,7 +368,7 @@ export default function AppShell() {
             GPT-5
           </div>
 
-          {/* Online indicator */}
+          {/* Online indicator — always visible */}
           <motion.div
             animate={{ opacity: [0.6, 1, 0.6] }}
             transition={{ duration: 2, repeat: Infinity }}
@@ -376,7 +376,7 @@ export default function AppShell() {
             style={{ color: "#00ff88", border: "1px solid rgba(0,255,136,0.22)" }}
           >
             <div className="w-1.5 h-1.5 rounded-full bg-green-400" />
-            <span className="hidden sm:inline">AI: ONLINE</span>
+            <span>AI: ONLINE</span>
           </motion.div>
         </div>
       </div>
