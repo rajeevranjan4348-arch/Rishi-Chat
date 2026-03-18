@@ -7,8 +7,9 @@ import {
 } from "lucide-react";
 import { JarvisSidebar, type JarvisView } from "@/components/JarvisSidebar";
 import JarvisHUD from "./JarvisHUD";
-import Settings from "./Settings";
+import Settings, { type UIMode } from "./Settings";
 import OpenClawDashboard from "./OpenClawDashboard";
+import HyperMotionUI from "./HyperMotionUI";
 import { ChatArea } from "@/components/ChatArea";
 import { useCreateConversation, useConversations } from "@/hooks/use-conversations";
 
@@ -267,10 +268,18 @@ export default function AppShell() {
   const [activeView, setActiveView] = useState<JarvisView>("hud");
   const [accent, setAccent] = useState("#00fff7");
   const [activeChatId, setActiveChatId] = useState<number | null>(null);
+  const [uiMode, setUiMode] = useState<UIMode>(
+    () => (localStorage.getItem("jarvis-ui-mode") as UIMode) || "default"
+  );
   const { data: conversations } = useConversations();
   const createMutation = useCreateConversation();
 
   useEffect(() => { (window as any).__jarvisAccent = accent; }, [accent]);
+
+  const handleUiModeChange = (mode: UIMode) => {
+    setUiMode(mode);
+    localStorage.setItem("jarvis-ui-mode", mode);
+  };
 
   useEffect(() => {
     const handler = () => setActiveView("openclaw");
@@ -403,7 +412,12 @@ export default function AppShell() {
             transition={{ duration: 0.18, ease: "easeOut" }}
             className="flex-1 flex flex-col overflow-hidden"
           >
-            {activeView === "hud" && activeChatId && <JarvisHUD conversationId={activeChatId} />}
+            {activeView === "hud" && activeChatId && uiMode === "hyper" && (
+              <HyperMotionUI conversationId={activeChatId} accent={accent} />
+            )}
+            {activeView === "hud" && activeChatId && uiMode === "default" && (
+              <JarvisHUD conversationId={activeChatId} />
+            )}
             {activeView === "hud" && !activeChatId && (
               <div className="flex-1 flex items-center justify-center">
                 <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1.2 }}
@@ -460,7 +474,7 @@ export default function AppShell() {
 
             {activeView === "tts" && <TTSView accent={accent} onNewChat={handleNewChat} />}
             {activeView === "logs" && <LogsView accent={accent} onNewChat={handleNewChat} />}
-            {activeView === "settings" && <Settings accent={accent} onAccentChange={setAccent} />}
+            {activeView === "settings" && <Settings accent={accent} onAccentChange={setAccent} uiMode={uiMode} onUiModeChange={handleUiModeChange} />}
             {activeView === "openclaw" && <OpenClawDashboard />}
           </motion.div>
         </AnimatePresence>

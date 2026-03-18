@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Palette, Type, Volume2, Monitor, Sparkles } from "lucide-react";
+import { Palette, Type, Volume2, Monitor, Sparkles, Wand2 } from "lucide-react";
 
 const ACCENT_COLORS = [
   { name: "Cyber Teal",  value: "#00fff7" },
@@ -15,9 +15,13 @@ const ACCENT_COLORS = [
 
 const FONT_SIZES = ["Small", "Default", "Large", "Extra Large"];
 
+export type UIMode = "default" | "hyper";
+
 interface SettingsProps {
   accent: string;
   onAccentChange: (c: string) => void;
+  uiMode: UIMode;
+  onUiModeChange: (mode: UIMode) => void;
 }
 
 function Card({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
@@ -47,7 +51,22 @@ function CardHeader({ icon: Icon, title, accent }: { icon: React.ElementType; ti
   );
 }
 
-export default function Settings({ accent, onAccentChange }: SettingsProps) {
+const UI_MODES: { id: UIMode; label: string; desc: string; preview: string }[] = [
+  {
+    id: "default",
+    label: "Classic JARVIS",
+    desc: "Standard HUD with JARVIS boot sequence, orb, and full dashboard panels.",
+    preview: "🛡️",
+  },
+  {
+    id: "hyper",
+    label: "Hyper Motion",
+    desc: "Mobile-first liquid glass UI with aurora backgrounds, particle effects, and hyper animations.",
+    preview: "✨",
+  },
+];
+
+export default function Settings({ accent, onAccentChange, uiMode, onUiModeChange }: SettingsProps) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [fontSize, setFontSize] = useState("Default");
   const [ttsSpeed, setTtsSpeed] = useState(1);
@@ -66,8 +85,109 @@ export default function Settings({ accent, onAccentChange }: SettingsProps) {
 
       <div className="px-6 pb-10 space-y-4 max-w-2xl">
 
-        {/* Appearance */}
+        {/* ── UI Mode ── */}
         <Card delay={0}>
+          <CardHeader icon={Wand2} title="UI Mode" accent={accent} />
+          <div className="p-5 space-y-3">
+            <div className="text-xs text-white/35 mb-4">Choose between the classic JARVIS interface or the new Hyper Motion mobile UI</div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {UI_MODES.map(mode => {
+                const selected = uiMode === mode.id;
+                return (
+                  <motion.button
+                    key={mode.id}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => onUiModeChange(mode.id)}
+                    className="relative text-left p-4 rounded-2xl transition-all overflow-hidden"
+                    style={{
+                      background: selected ? `${accent}14` : "rgba(255,255,255,0.04)",
+                      border: `1.5px solid ${selected ? accent + "55" : "rgba(255,255,255,0.09)"}`,
+                      boxShadow: selected ? `0 0 24px ${accent}18, inset 0 1px 0 rgba(255,255,255,0.12)` : "none",
+                    }}
+                    data-testid={`button-ui-mode-${mode.id}`}
+                  >
+                    {/* Selected ring */}
+                    {selected && (
+                      <motion.div
+                        layoutId="ui-mode-selected"
+                        className="absolute inset-0 rounded-2xl pointer-events-none"
+                        style={{ boxShadow: `inset 0 0 0 1.5px ${accent}55` }}
+                      />
+                    )}
+
+                    <div className="flex items-start gap-3">
+                      <div
+                        className="text-2xl flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center"
+                        style={{
+                          background: selected ? `${accent}20` : "rgba(255,255,255,0.06)",
+                          border: `1px solid ${selected ? accent + "40" : "rgba(255,255,255,0.08)"}`,
+                        }}
+                      >
+                        {mode.preview}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span
+                            className="text-sm font-semibold"
+                            style={{ color: selected ? accent : "rgba(255,255,255,0.8)" }}
+                          >
+                            {mode.label}
+                          </span>
+                          {selected && (
+                            <motion.span
+                              initial={{ opacity: 0, scale: 0.7 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              className="text-[9px] font-mono px-1.5 py-0.5 rounded-full"
+                              style={{
+                                background: `${accent}25`,
+                                color: accent,
+                                border: `1px solid ${accent}40`,
+                              }}
+                            >
+                              ACTIVE
+                            </motion.span>
+                          )}
+                        </div>
+                        <p className="text-xs text-white/35 leading-relaxed">{mode.desc}</p>
+                      </div>
+                    </div>
+
+                    {/* Hyper mode live preview particles */}
+                    {mode.id === "hyper" && selected && (
+                      <div className="absolute top-2 right-2 flex gap-1">
+                        {[accent, "#a855f7", "#00ff88"].map((c, i) => (
+                          <motion.div
+                            key={i}
+                            className="w-1 h-1 rounded-full"
+                            style={{ background: c }}
+                            animate={{ opacity: [0.3, 1, 0.3], scale: [1, 1.5, 1] }}
+                            transition={{ duration: 1.2, delay: i * 0.3, repeat: Infinity }}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </motion.button>
+                );
+              })}
+            </div>
+
+            {/* Preview hint */}
+            {uiMode === "hyper" && (
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex items-center gap-2 mt-2 px-3 py-2 rounded-xl text-xs"
+                style={{ background: `${accent}10`, border: `1px solid ${accent}25`, color: `${accent}cc` }}
+              >
+                <Sparkles size={11} style={{ color: accent }} />
+                Hyper Motion UI is active — switch to J.A.R.V.I.S HUD to experience it
+              </motion.div>
+            )}
+          </div>
+        </Card>
+
+        {/* Appearance */}
+        <Card delay={0.06}>
           <CardHeader icon={Palette} title="Appearance" accent={accent} />
           <div className="p-5 space-y-6">
             {/* Theme */}
@@ -105,6 +225,7 @@ export default function Settings({ accent, onAccentChange }: SettingsProps) {
                     onClick={() => onAccentChange(c.value)}
                     title={c.name}
                     className="w-11 h-11 rounded-full transition-all duration-200"
+                    data-testid={`button-accent-${c.name.replace(/\s+/g, "-").toLowerCase()}`}
                     style={{
                       background: c.value,
                       boxShadow: accent === c.value
@@ -120,7 +241,7 @@ export default function Settings({ accent, onAccentChange }: SettingsProps) {
         </Card>
 
         {/* Typography */}
-        <Card delay={0.08}>
+        <Card delay={0.12}>
           <CardHeader icon={Type} title="Typography" accent={accent} />
           <div className="p-5">
             <div className="text-sm font-semibold text-white mb-1">Font Size</div>
@@ -146,7 +267,7 @@ export default function Settings({ accent, onAccentChange }: SettingsProps) {
         </Card>
 
         {/* Audio */}
-        <Card delay={0.16}>
+        <Card delay={0.18}>
           <CardHeader icon={Volume2} title="Audio & Voice" accent={accent} />
           <div className="p-5 space-y-4">
             <div>
