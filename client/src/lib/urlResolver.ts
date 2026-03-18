@@ -217,21 +217,42 @@ export function resolveApp(input: string): ResolvedApp | null {
   if (!input) return null;
   const key = input.toLowerCase().trim().replace(/['"]/g, "");
 
+  // 1. Exact key match
   if (APP_MAP[key]) return APP_MAP[key];
 
-  // Fuzzy match
+  // 2. Label-based match (mirrors Android's getApplicationLabel approach)
+  for (const app of Object.values(APP_MAP)) {
+    if (app.name.toLowerCase() === key) return app;
+  }
+
+  // 3. Partial key match (key contains map entry or vice-versa)
   for (const [mapKey, app] of Object.entries(APP_MAP)) {
     if (key.length > 2 && (key.includes(mapKey) || mapKey.includes(key))) return app;
   }
 
-  // Domain detection
+  // 4. Partial label match (mirrors Android fuzzy label search)
+  for (const app of Object.values(APP_MAP)) {
+    const label = app.name.toLowerCase();
+    if (key.length > 2 && (label.includes(key) || key.includes(label))) return app;
+  }
+
+  // 5. Word-boundary match — any word in the query matches a key
+  const words = key.split(/\s+/).filter(w => w.length > 2);
+  for (const word of words) {
+    if (APP_MAP[word]) return APP_MAP[word];
+    for (const app of Object.values(APP_MAP)) {
+      if (app.name.toLowerCase().includes(word)) return app;
+    }
+  }
+
+  // 6. Domain detection
   if (key.includes(".") && !key.includes(" ")) {
     const url = key.startsWith("http") ? key : `https://${key}`;
     const domain = key.replace(/^https?:\/\//, "").replace(/\/.*/, "").replace("www.", "");
     return { name: domain, url, icon: "🌐", color: "#00fff7" };
   }
 
-  // Smart search fallback if it looks like a request for an unknown app
+  // 7. Single-word fallback → Google search for "open X"
   if (key.length > 0 && !key.includes(" ")) {
     return {
       name: input,
@@ -242,6 +263,30 @@ export function resolveApp(input: string): ResolvedApp | null {
   }
 
   return null;
+}
+
+/**
+ * Android-style direct command parser.
+ * Mirrors handleCommand() + openAppByName() from Android.
+ * Detects "open X / launch X / go to X / show X / start X" in plain user text
+ * and returns the resolved app — without needing AI to generate an [OPEN:] tag.
+ */
+const OPEN_COMMAND_PATTERN = /^(?:open|launch|go\s+to|show|start|load|run|check|visit)\s+(.+)$/i;
+
+export function parseUserCommand(text: string): ResolvedApp | null {
+  const trimmed = text.trim();
+  const match = trimmed.match(OPEN_COMMAND_PATTERN);
+  if (!match) return null;
+
+  const target = match[1].trim();
+
+  // Direct URL pasted by user
+  if (/^https?:\/\//i.test(target)) {
+    const domain = target.replace(/^https?:\/\//, "").replace(/\/.*/, "").replace("www.", "");
+    return { name: domain, url: target, icon: "🌐", color: "#00fff7" };
+  }
+
+  return resolveApp(target);
 }
 
 /** Build Google search URL */
@@ -273,17 +318,32 @@ export function extractOpenTags(text: string): { cleanText: string; apps: Resolv
   return { cleanText, apps };
 }
 
-/** Pick the best URL for the current platform */
+/** Pick the best URL for the current platform.
+ *  On Android, builds a proper intent:// URI so the system can launch the
+ *  native app — exactly like Android's PackageManager.getLaunchIntentForPackage().
+ *  Falls back to the web URL when the app is not installed (via S.browser_fallback_url).
+ */
 export function getLaunchUrl(app: ResolvedApp): string {
   const ua = navigator.userAgent;
   const isAndroid = /Android/i.test(ua);
 
   if (isAndroid && app.androidPackage) {
-    return `intent://#Intent;package=${app.androidPackage};scheme=https;end`;
+    const fallback = encodeURIComponent(app.url);
+    // Full intent URI: action=MAIN, category=LAUNCHER, package, fallback URL
+    return (
+      `intent://#Intent;` +
+      `action=android.intent.action.MAIN;` +
+      `category=android.intent.category.LAUNCHER;` +
+      `package=${app.androidPackage};` +
+      `S.browser_fallback_url=${fallback};` +
+      `end`
+    );
   }
+
   if (app.mobileScheme && /iPhone|iPad/i.test(ua)) {
     return app.mobileScheme;
   }
+
   return app.url;
 }
 

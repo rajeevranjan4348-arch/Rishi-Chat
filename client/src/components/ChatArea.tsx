@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { extractOpenTags, getLaunchUrl } from "@/lib/urlResolver";
+import { extractOpenTags, getLaunchUrl, parseUserCommand } from "@/lib/urlResolver";
 import { useConversation, useCreateConversation } from "@/hooks/use-conversations";
 import { useChatStream } from "@/hooks/use-chat";
 import { MessageBubble } from "./MessageBubble";
@@ -51,12 +51,27 @@ export function ChatArea({ chatId }: ChatAreaProps) {
   }, [conversation?.messages, streamingMessage, pendingUserMessage]);
 
   const handleSend = async (text: string, mode: string) => {
+    // ── Android-style direct command handler ──────────────────────────────
+    // Mirrors handleCommand() + openAppByName() from Android:
+    // if the user says "open whatsapp", "launch youtube", etc.,
+    // resolve and launch the app immediately — no AI round-trip needed.
+    const directApp = parseUserCommand(text);
+    if (directApp) {
+      const launchUrl = getLaunchUrl(directApp);
+      window.open(launchUrl, "_blank", "noopener,noreferrer");
+      // Still send to AI so JARVIS can acknowledge the action conversationally
+    }
+
     const response = await sendMessage(text, mode);
     if (response) {
       const { apps } = extractOpenTags(response);
-      if (apps.length > 0) {
+      // Avoid re-opening apps already launched by the direct handler
+      const toOpen = directApp
+        ? apps.filter(a => a.name !== directApp.name)
+        : apps;
+      if (toOpen.length > 0) {
         setTimeout(() => {
-          apps.forEach(app => {
+          toOpen.forEach(app => {
             window.open(getLaunchUrl(app), "_blank", "noopener,noreferrer");
           });
         }, 1000);
