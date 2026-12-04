@@ -346,3 +346,39 @@
 .prose table { @apply w-full text-sm border-collapse my-4; }
 .prose th { @apply text-left px-3 py-2 text-white/60 font-semibold border-b border-white/10; }
 .prose td { @apply px-3 py-2 border-b border-white/5 text-white/80; }
+
+/* ═══════════════════════════════════════════════
+   AI THINKING 3x3 GRID LOADER (Uiverse.io by JkHuger)
+   ═══════════════════════════════════════════════ */
+@keyframes thinkingGridPulse {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.thinking-grid {
+  position: relative;
+  width: 50px;
+  height: 50px;
+}
+
+.thinking-grid .sq {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  margin-left: -5px;
+  background: rgba(0, 255, 247, 0.9);
+  box-shadow: 0 0 6px rgba(0, 255, 247, 0.6);
+}
+
+.thinking-grid .sq1 { margin-top: -25px; margin-left: -25px; animation: thinkingGridPulse 675ms ease-in-out 0s infinite alternate; }
+.thinking-grid .sq2 { margin-top: -25px; animation: thinkingGridPulse 675ms ease-in-out 75ms infinite alternate; }
+.thinking-grid .sq3 { margin-top: -25px; margin-left: 15px; animation: thinkingGridPulse 675ms ease-in-out 150ms infinite; }
+.thinking-grid .sq4 { margin-left: -25px; animation: thinkingGridPulse 675ms ease-in-out 225ms infinite; }
+.thinking-grid .sq5 { animation: thinkingGridPulse 675ms ease-in-out 300ms infinite; }
+.thinking-grid .sq6 { margin-left: 15px; animation: thinkingGridPulse 675ms ease-in-out 375ms infinite; }
+.thinking-grid .sq7 { margin-top: 15px; margin-left: -25px; animation: thinkingGridPulse 675ms ease-in-out 450ms infinite; }
+.thinking-grid .sq8 { margin-top: 15px; animation: thinkingGridPulse 675ms ease-in-out 525ms infinite; }
+.thinking-grid .sq9 { margin-top: 15px; margin-left: 15px; animation: thinkingGridPulse 675ms ease-in-out 600ms infinite; }

@@ -83,27 +83,10 @@ export function ThinkingIndicator() {
               >…</motion.span>
             </motion.span>
 
-            {/* Wave bars */}
-            <div className="flex items-end gap-0.5 h-4">
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <motion.div
-                  key={i}
-                  className="w-1 rounded-full"
-                  style={{
-                    background: `linear-gradient(to top, rgba(0,255,247,0.3), rgba(0,255,247,1))`,
-                    boxShadow: "0 0 4px rgba(0,255,247,0.5)",
-                  }}
-                  animate={{
-                    height: ["3px", `${10 + Math.sin(i) * 6}px`, "3px"],
-                    opacity: [0.3, 1, 0.3],
-                  }}
-                  transition={{
-                    duration: 0.7 + i * 0.05,
-                    repeat: Infinity,
-                    delay: i * 0.09,
-                    ease: "easeInOut",
-                  }}
-                />
+            {/* 3x3 pulse grid loader (Uiverse.io by JkHuger) */}
+            <div className="thinking-grid" aria-hidden="true">
+              {Array.from({ length: 9 }).map((_, i) => (
+                <span key={i} className={`sq sq${i + 1}`} />
               ))}
             </div>
           </div>
